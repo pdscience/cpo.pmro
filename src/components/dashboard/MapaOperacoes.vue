@@ -27,11 +27,13 @@ const emit = defineEmits<{ "filtrar-municipio": [municipio: string] }>();
 
 const TILES_CLARO = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
 const TILES_ESCURO =
-  "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png";
+  "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}";
 const ATRIBUICAO_CLARA =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 const ATRIBUICAO_ESCURA =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
+  'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, and the GIS user community';
+const MAX_ZOOM_CLARO = 19;
+const MAX_ZOOM_ESCURO = 16;
 
 const raiz = ref<HTMLElement | null>(null);
 const mapContainer = ref<HTMLElement | null>(null);
@@ -70,6 +72,8 @@ const redimensionar = () => {
 const urlTilesAtual = () => (temaEscuroAtual ? TILES_ESCURO : TILES_CLARO);
 const atribuicaoAtual = () =>
   temaEscuroAtual ? ATRIBUICAO_ESCURA : ATRIBUICAO_CLARA;
+const maxZoomAtual = () =>
+  temaEscuroAtual ? MAX_ZOOM_ESCURO : MAX_ZOOM_CLARO;
 
 const montarPopup = (municipio: string) => {
   const info = dadosPorMunicipio.value[municipio];
@@ -143,7 +147,9 @@ const aplicarTemaNasTiles = () => {
   if (escuro === temaEscuroAtual) return;
   temaEscuroAtual = escuro;
   fallbackTilesUsado = false;
+  camadaTiles.options.maxZoom = maxZoomAtual();
   camadaTiles.setUrl(urlTilesAtual());
+  map?.setMaxZoom(maxZoomAtual());
 };
 
 const criarMapa = () => {
@@ -162,7 +168,7 @@ const criarMapa = () => {
 
   camadaTiles = L.tileLayer(urlTilesAtual(), {
     attribution: atribuicaoAtual(),
-    maxZoom: 19,
+    maxZoom: maxZoomAtual(),
   }).addTo(map);
 
   camadaTiles.on("tileerror", () => {

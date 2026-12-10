@@ -67,3 +67,36 @@ export interface Auditoria {
 }
 
 export type PerfilUsuario = "admin" | "gestor_operacional" | "auditor" | "operacional";
+
+export interface FiltrosDashboard {
+  ano: number | null;
+  crp: string;
+  municipio: string;
+  area: string;
+  busca: string;
+}
+
+export interface IndicadoresDashboard {
+  totalOperacoes: number;
+  recursoEmpregado: number;
+  valorGasto: number;
+  saldoRestante: number;
+  percentualExecucao: number;
+  efetivo: number;
+  viaturas: number;
+  dias: number;
+  municipios: number;
+  orgaos: number;
+  urbana: number;
+  rural: number;
+  custoPorEfetivo: number;
+  custoPorDia: number;
+}
+
+export interface ItemRanking {
+  chave: string;
+  quantidade: number;
+  efetivo: number;
+  recursoEmpregado: number;
+  valorGasto: number;
+}

@@ -419,8 +419,10 @@ const gerarPDF = () => {
       theme: "striped",
       headStyles: { fillColor: [30, 58, 95], textColor: [255, 255, 255], fontSize: 9 },
       bodyStyles: { fontSize: 9 },
-      columnStyles: { 0: { fontStyle: "bold" } },
+      columnStyles: { 0: { cellWidth: 80, fontStyle: "bold" }, 1: { cellWidth: 100 } },
       margin: { left: margin, right: margin },
+      tableWidth: "wrap",
+      styles: { overflow: "linebreak" },
     });
     y = (doc as any).lastAutoTable.finalY + 10;
   } else {

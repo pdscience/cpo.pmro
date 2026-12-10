@@ -4,6 +4,7 @@ import type {
   ItemRanking,
   Operacao,
 } from "@/types";
+import { encontrarChaveMunicipio } from "@/utils/coordenadas";
 
 export const FILTROS_VAZIOS: FiltrosDashboard = {
   ano: null,
@@ -110,6 +111,9 @@ export function filtrarOperacoes(
 ): Operacao[] {
   const crpAlvo = normalizarTexto(filtros.crp);
   const municipioAlvo = normalizarTexto(filtros.municipio);
+  const chaveMunicipioAlvo = filtros.municipio
+    ? encontrarChaveMunicipio(filtros.municipio)
+    : undefined;
   const areaAlvo = normalizarTexto(filtros.area);
   const buscaAlvo = normalizarTexto(filtros.busca);
 
@@ -127,9 +131,13 @@ export function filtrarOperacoes(
 
     if (
       municipioAlvo &&
-      !municipiosDaOperacao(operacao).some(
-        (municipio) => normalizarTexto(municipio) === municipioAlvo,
-      )
+      !municipiosDaOperacao(operacao).some((municipio) => {
+        if (normalizarTexto(municipio) === municipioAlvo) return true;
+        const chave = encontrarChaveMunicipio(municipio);
+        return Boolean(
+          chaveMunicipioAlvo && chave && chave === chaveMunicipioAlvo,
+        );
+      })
     ) {
       return false;
     }

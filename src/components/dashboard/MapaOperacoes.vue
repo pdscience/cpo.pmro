@@ -115,13 +115,19 @@ const desenharMarcadores = () => {
 
   const dados = dadosPorMunicipio.value;
   const filtrado = normalizarTexto(props.municipioFiltrado);
+  const chaveFiltrada = props.municipioFiltrado
+    ? encontrarChaveMunicipio(props.municipioFiltrado)
+    : undefined;
 
   for (const [municipio, coords] of Object.entries(
     coordenadasMunicipiosRO,
   )) {
     const info = dados[municipio];
     const temDados = Boolean(info);
-    const destaque = Boolean(filtrado) && normalizarTexto(municipio) === filtrado;
+    const destaque =
+      Boolean(filtrado) &&
+      (normalizarTexto(municipio) === filtrado ||
+        (chaveFiltrada !== undefined && chaveFiltrada === municipio));
 
     const raioBase = temDados ? calcularRaio(info!.count) : 5;
     const raio = destaque ? Math.max(raioBase, 9) : raioBase;

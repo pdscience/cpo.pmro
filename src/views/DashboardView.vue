@@ -76,7 +76,11 @@ const porOrgao = computed(() =>
   ),
 );
 
-const municipiosTop = computed(() => topMunicipios(dadosFiltrados.value, 5));
+const municipiosTop = computed(() =>
+  topMunicipios(dadosFiltrados.value, 5).filter(
+    (item) => item.chave !== "Não informado",
+  ),
+);
 
 const segmentosArea = computed(() => [
   {

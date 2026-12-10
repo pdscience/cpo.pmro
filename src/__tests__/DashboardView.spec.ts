@@ -84,6 +84,18 @@ describe("DashboardView", () => {
     expect(wrapper.find('[data-test="mapa"]').text()).toBe("1");
   });
 
+  it("não transforma o município ausente em filtro clicável", () => {
+    const pinia = createPinia();
+    const store = useOperacaoStore(pinia);
+    store.operacoes = [criarOperacao({ municipio: "" })];
+
+    const wrapper = mount(DashboardView, { global: { plugins: [pinia] } });
+
+    const linhas = wrapper.findAll("[data-item-ranking]");
+    expect(linhas.some((linha) => linha.text().includes("Não informado"))).toBe(false);
+    expect(wrapper.text()).toContain("Dashboard Estratégico");
+  });
+
   it("recalcula o dashboard ao trocar o ano", async () => {
     const pinia = createPinia();
     const store = useOperacaoStore(pinia);

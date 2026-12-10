@@ -87,6 +87,18 @@ describe("dashboard", () => {
     expect(filtrarOperacoes(ops, filtros({ busca: "detran" })).map((o) => o.id)).toEqual(["op-2"]);
   });
 
+  it("filtra por município usando a chave canônica do mapa", () => {
+    const comAlias = [criarOperacao({ municipio: "Alvorada do Oeste" })];
+    expect(
+      filtrarOperacoes(comAlias, filtros({ municipio: "Alvorada d'Oeste" })),
+    ).toHaveLength(1);
+
+    const espigao = [criarOperacao({ municipio: "Espigão do Oeste" })];
+    expect(
+      filtrarOperacoes(espigao, filtros({ municipio: "Espigão d'Oeste" })),
+    ).toHaveLength(1);
+  });
+
   it("filtra por área", () => {
     expect(filtrarOperacoes(ops, filtros({ area: "RURAL" })).map((o) => o.id)).toEqual(["op-2"]);
   });

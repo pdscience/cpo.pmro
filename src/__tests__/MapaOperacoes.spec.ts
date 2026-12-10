@@ -10,6 +10,17 @@ const leaflet = vi.hoisted(() => ({
   setUrl: vi.fn(),
   tileUrls: [] as string[],
   popups: [] as string[],
+  tooltips: [] as string[],
+  circleArgs: [] as unknown[][],
+  geoJsonDados: null as null | {
+    features: Array<{ properties: { nome: string }; geometry: unknown }>;
+  },
+  geoJsonOpcoes: null as null | {
+    style?: (feature: unknown) => Record<string, unknown>;
+    onEachFeature?: (feature: unknown, layer: unknown) => void;
+    pane?: string;
+  },
+  fitBounds: vi.fn(),
 }));
 
 vi.mock("leaflet", () => {
@@ -17,11 +28,18 @@ vi.mock("leaflet", () => {
     const l: Record<string, unknown> = {};
     l.addTo = () => l;
     l.on = () => l;
-    l.bindTooltip = () => l;
+    l.bindTooltip = (html: string) => {
+      leaflet.tooltips.push(html);
+      return l;
+    };
     l.bindPopup = (html: string) => {
       leaflet.popups.push(html);
       return l;
     };
+    l.setStyle = vi.fn();
+    l.resetStyle = vi.fn();
+    l.getBounds = () => ({});
+    l.getLatLng = () => ({});
     l.setUrl = leaflet.setUrl;
     return l;
   };
@@ -34,7 +52,11 @@ vi.mock("leaflet", () => {
     off: vi.fn(),
     remove: vi.fn(),
     invalidateSize: leaflet.invalidar,
-    fitBounds: () => mapa,
+    createPane: () => ({ style: {} }),
+    fitBounds: (...args: unknown[]) => {
+      leaflet.fitBounds(...args);
+      return mapa;
+    },
     closePopup: vi.fn(),
     getZoom: () => 7,
   };
@@ -44,9 +66,29 @@ vi.mock("leaflet", () => {
       leaflet.tileUrls.push(url);
       return camada();
     },
-    circleMarker: () => camada(),
+    circleMarker: (...args: unknown[]) => {
+      leaflet.circleArgs.push(args);
+      return camada();
+    },
+    geoJSON: (
+      dados: typeof leaflet.geoJsonDados,
+      opcoes: typeof leaflet.geoJsonOpcoes,
+    ) => {
+      leaflet.geoJsonDados = dados;
+      leaflet.geoJsonOpcoes = opcoes;
+      const grupo = camada();
+      grupo.getBounds = () => ({});
+      for (const feature of dados?.features ?? []) {
+        const camadaFeature = camada();
+        opcoes?.onEachFeature?.(feature, camadaFeature);
+      }
+      return grupo;
+    },
     control: { scale: () => ({ addTo: () => {} }) },
-    latLngBounds: () => ({}),
+    latLngBounds: () => {
+      const limites = { extend: () => limites, isValid: () => true };
+      return limites;
+    },
     Icon: { Default: class { static mergeOptions() {} } },
   };
   return { default: L, ...L };
@@ -82,8 +124,13 @@ function criarOperacao(overrides: Partial<Operacao> = {}): Operacao {
 
 beforeEach(() => {
   leaflet.popups.length = 0;
+  leaflet.tooltips.length = 0;
+  leaflet.circleArgs.length = 0;
+  leaflet.geoJsonDados = null;
+  leaflet.geoJsonOpcoes = null;
   leaflet.tileUrls.length = 0;
   leaflet.invalidar.mockClear();
+  leaflet.fitBounds.mockClear();
   vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => {
     cb(0);
     return 1;
@@ -129,6 +176,76 @@ describe("MapaOperacoes", () => {
     wrapper.unmount();
   });
 
+  it("desenha os 52 contornos municipais oficiais", async () => {
+    const wrapper = mount(MapaOperacoes, { props: { operacoes: [] } });
+    await flushPromises();
+
+    expect(leaflet.geoJsonDados?.features).toHaveLength(52);
+    expect(leaflet.geoJsonOpcoes?.pane).toBe("municipios");
+    wrapper.unmount();
+  });
+
+  it("destaca o município filtrado mesmo com grafia diferente do IBGE", async () => {
+    const wrapper = mount(MapaOperacoes, {
+      props: {
+        operacoes: [criarOperacao({ municipio: "Espigão do Oeste" })],
+        municipioFiltrado: "Espigão d'Oeste",
+      },
+    });
+    await flushPromises();
+
+    const feature = leaflet.geoJsonDados?.features.find(
+      (item) => item.properties.nome === "Espigão D'Oeste",
+    );
+    const estilo = leaflet.geoJsonOpcoes?.style?.(feature);
+    expect(estilo).toMatchObject({ color: "#d4a017", weight: 3 });
+    wrapper.unmount();
+  });
+
+  it("colore com azul os municípios com operações", async () => {
+    const wrapper = mount(MapaOperacoes, {
+      props: {
+        operacoes: [
+          criarOperacao({ id: "a", municipio: "Porto Velho" }),
+          criarOperacao({ id: "b", municipio: "Porto Velho" }),
+        ],
+      },
+    });
+    await flushPromises();
+
+    const feature = leaflet.geoJsonDados?.features.find(
+      (item) => item.properties.nome === "Porto Velho",
+    );
+    const estilo = leaflet.geoJsonOpcoes?.style?.(feature);
+    expect(estilo).toMatchObject({ fillColor: "#1e3a5f", fillOpacity: 0.35 });
+    wrapper.unmount();
+  });
+
+  it("mostra nome e quantidade no tooltip do município", async () => {
+    const wrapper = mount(MapaOperacoes, {
+      props: {
+        operacoes: [criarOperacao({ municipio: "Porto Velho" })],
+      },
+    });
+    await flushPromises();
+
+    const conteudo = leaflet.tooltips.join("");
+    expect(conteudo).toContain("Porto Velho");
+    expect(conteudo).toContain("1 operação");
+    wrapper.unmount();
+  });
+
+  it("não quebra quando o município está vazio", async () => {
+    const wrapper = mount(MapaOperacoes, {
+      props: { operacoes: [criarOperacao({ municipio: "" })] },
+    });
+    await flushPromises();
+
+    expect(leaflet.geoJsonDados?.features).toHaveLength(52);
+    expect(leaflet.popups.length).toBeGreaterThan(0);
+    wrapper.unmount();
+  });
+
   it("escapa nomes da planilha nos popups", async () => {
     const wrapper = mount(MapaOperacoes, {
       props: {
@@ -136,7 +253,9 @@ describe("MapaOperacoes", () => {
       },
     });
     await flushPromises();
-    expect(leaflet.popups.join("")).not.toContain("<img");
+    const html = leaflet.popups.join("");
+    expect(html).toContain("&lt;img");
+    expect(html).not.toContain("<img");
     wrapper.unmount();
   });
 });

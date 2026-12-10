@@ -1,14 +1,20 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import type { FeatureCollection, Polygon } from "geojson";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 
+import malhaMunicipiosRO from "@/assets/municipios-ro.json";
 import type { Operacao } from "@/types";
 import {
   coordenadasMunicipiosRO,
   encontrarChaveMunicipio,
 } from "@/utils/coordenadas";
-import { agregarPorMunicipio, calcularRaio } from "@/utils/mapaOperacoes";
+import {
+  agregarPorMunicipio,
+  calcularRaio,
+  estiloContorno,
+} from "@/utils/mapaOperacoes";
 import {
   escaparHtml,
   formatarNumero,
@@ -27,7 +33,23 @@ const emit = defineEmits<{ "filtrar-municipio": [municipio: string] }>();
 
 const TILES = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
 const ATRIBUICAO =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> | Malha municipal: <a href="https://www.ibge.gov.br">IBGE</a>';
+
+interface PropriedadesMunicipio {
+  codigo: string;
+  nome: string;
+}
+
+const malha = malhaMunicipiosRO as unknown as FeatureCollection<
+  Polygon,
+  PropriedadesMunicipio
+>;
+
+const municipiosOficiais = new Set(
+  malha.features
+    .map((feature) => encontrarChaveMunicipio(feature.properties.nome))
+    .filter((chave): chave is string => Boolean(chave)),
+);
 
 const raiz = ref<HTMLElement | null>(null);
 const mapContainer = ref<HTMLElement | null>(null);
@@ -38,6 +60,8 @@ const expandido = ref(false);
 
 let map: L.Map | null = null;
 let camadaTiles: L.TileLayer | null = null;
+let camadaContornos: L.GeoJSON | null = null;
+const camadasContorno = new Map<string, L.Polygon>();
 let overflowAnterior = "";
 let camadas: L.CircleMarker[] = [];
 
@@ -84,6 +108,80 @@ const montarPopup = (municipio: string) => {
         Filtrar este município
       </button>
     </div>`;
+};
+
+const chaveDoFeature = (
+  feature: { properties?: { nome?: string } } | undefined,
+) => {
+  const nome = feature?.properties?.nome ?? "";
+  return encontrarChaveMunicipio(nome) ?? nome;
+};
+
+const chaveFiltrada = computed(() =>
+  props.municipioFiltrado
+    ? encontrarChaveMunicipio(props.municipioFiltrado)
+    : undefined,
+);
+
+const estaDestacado = (chave: string) =>
+  Boolean(props.municipioFiltrado) &&
+  (chave === chaveFiltrada.value ||
+    normalizarTexto(chave) === normalizarTexto(props.municipioFiltrado));
+
+const maxOperacoes = computed(() =>
+  Math.max(
+    0,
+    ...Object.values(dadosPorMunicipio.value)
+      .filter((info) => municipiosOficiais.has(info.chave))
+      .map((info) => info.count),
+  ),
+);
+
+const montarTooltip = (chave: string, count: number) => {
+  const nome = escaparHtml(chave);
+  const detalhe =
+    count > 0
+      ? `${formatarNumero(count)} ${count === 1 ? "operação" : "operações"}`
+      : "Sem operações";
+  return `<b>${nome}</b><br><small>${detalhe}</small>`;
+};
+
+const desenharContornos = () => {
+  if (!map) return;
+
+  if (camadaContornos) {
+    map.removeLayer(camadaContornos);
+    camadaContornos = null;
+  }
+  camadasContorno.clear();
+
+  camadaContornos = L.geoJSON(malha, {
+    pane: "municipios",
+    style: (feature) => {
+      const chave = chaveDoFeature(feature);
+      const info = dadosPorMunicipio.value[chave];
+      return estiloContorno(
+        info?.count ?? 0,
+        maxOperacoes.value,
+        estaDestacado(chave),
+      );
+    },
+    onEachFeature: (feature, layer) => {
+      const chave = chaveDoFeature(feature);
+      const info = dadosPorMunicipio.value[chave];
+      const poligono = layer as L.Polygon;
+
+      camadasContorno.set(chave, poligono);
+      poligono.bindPopup(montarPopup(chave));
+      poligono.bindTooltip(montarTooltip(chave, info?.count ?? 0), {
+        sticky: true,
+      });
+      poligono.on("mouseover", () =>
+        poligono.setStyle({ weight: estaDestacado(chave) ? 4 : 2.5 }),
+      );
+      poligono.on("mouseout", () => camadaContornos?.resetStyle(poligono));
+    },
+  }).addTo(map);
 };
 
 const desenharMarcadores = () => {
@@ -140,6 +238,8 @@ const criarMapa = () => {
     attributionControl: true,
   }).setView([-11, -62.5], 7);
 
+  map.createPane("municipios").style.zIndex = "350";
+
   camadaTiles = L.tileLayer(TILES, {
     attribution: ATRIBUICAO,
     maxZoom: 19,
@@ -150,6 +250,7 @@ const criarMapa = () => {
   camadaTiles.on("load", redimensionar);
 
   desenharMarcadores();
+  desenharContornos();
 };
 
 const expandir = async () => {
@@ -237,13 +338,19 @@ onBeforeUnmount(() => {
 
 watch(
   () => props.operacoes,
-  () => desenharMarcadores(),
+  () => {
+    desenharMarcadores();
+    desenharContornos();
+  },
   { deep: true },
 );
 
 watch(
   () => props.municipioFiltrado,
-  () => desenharMarcadores(),
+  () => {
+    desenharMarcadores();
+    desenharContornos();
+  },
 );
 </script>
 

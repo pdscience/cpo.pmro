@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { ref, computed } from "vue";
 import { useOperacaoStore } from "@/stores/operacao";
+import { jsPDF } from "jspdf";
+import "jspdf-autotable";
 
 const store = useOperacaoStore();
 
-const ANO_RELATORIO = '2026';
+const ANO_RELATORIO = "2026";
 const anoCorrente = new Date().getFullYear().toString();
 const periodoInicio = ref(`${anoCorrente}-01-01`);
-
 const periodoFim = ref(`${anoCorrente}-12-31`);
 const organizacaoSelecionada = ref("");
 const filtroCRP = ref("");
@@ -29,10 +30,12 @@ const dataMinimaLancamento = computed(() => {
 
 // Unique values for filter dropdowns
 const crpsUnicos = computed(() => [
-  ...new Set(store.operacoesReais.map((o) => (o.comandoRegional || o.crp)?.trim()).filter(Boolean)),
+  ...new Set(
+    store.operacoesReais.map((o) => (o.comandoRegional || o.crp)?.trim()).filter(Boolean),
+  ),
 ]);
 const organizacoesUnicas = computed(() => [
-  ...new Set(store.operacoesReais.map((o) => o.organizacaoPolicialMilitar).filter((o) => o)),
+  ...new Set(store.operacoesReais.map((o) => o.organizacaoPolicialMilitar).filter(Boolean)),
 ]);
 const policiamentosUnicos = computed(() => [
   ...new Set(store.operacoesReais.map((o) => o.empregoPoliciciamento).filter(Boolean)),
@@ -40,9 +43,7 @@ const policiamentosUnicos = computed(() => [
 const tiposRecursoUnicos = computed(() => [
   ...new Set(store.operacoesReais.map((o) => o.tipoRecurso).filter(Boolean)),
 ]);
-const areasUnicas = computed(() => [
-  ...new Set(store.operacoesReais.map((o) => o.area).filter(Boolean)),
-]);
+const areasUnicas = computed(() => [...new Set(store.operacoesReais.map((o) => o.area).filter(Boolean))]);
 const municipiosUnicos = computed(() =>
   [...new Set(store.operacoesReais.map((o) => o.municipio).filter(Boolean))].sort(),
 );
@@ -94,16 +95,18 @@ const operacoesFiltradas = computed(() => {
 
 // KPIs
 const totalRecurso = computed(() =>
-  operacoesFiltradas.value.reduce((s, o) => s + o.recursoFinanceiroEmpregado, 0),
+  operacoesFiltradas.value.reduce((s, o) => s + (o.recursoFinanceiroEmpregado || 0), 0),
 );
-const totalGasto = computed(() => operacoesFiltradas.value.reduce((s, o) => s + o.valorGasto, 0));
+const totalGasto = computed(() =>
+  operacoesFiltradas.value.reduce((s, o) => s + (o.valorGasto || 0), 0),
+);
 const totalEfetivo = computed(() =>
-  operacoesFiltradas.value.reduce((s, o) => s + o.qtdeEfetivo, 0),
+  operacoesFiltradas.value.reduce((s, o) => s + (o.qtdeEfetivo || 0), 0),
 );
 const totalViaturas = computed(() =>
-  operacoesFiltradas.value.reduce((s, o) => s + o.qtdeViaturas, 0),
+  operacoesFiltradas.value.reduce((s, o) => s + (o.qtdeViaturas || 0), 0),
 );
-const totalDias = computed(() => operacoesFiltradas.value.reduce((s, o) => s + o.totalDias, 0));
+const totalDias = computed(() => operacoesFiltradas.value.reduce((s, o) => s + (o.totalDias || 0), 0));
 const totalOperacoes = computed(() => operacoesFiltradas.value.length);
 const totalMunicipios = computed(
   () => new Set(operacoesFiltradas.value.map((o) => o.municipio).filter(Boolean)).size,
@@ -132,10 +135,10 @@ const porMunicipio = computed(() => {
     const k = op.municipio || "Não informado";
     if (!g[k]) g[k] = { count: 0, recurso: 0, gasto: 0, efetivo: 0, viaturas: 0 };
     g[k].count++;
-    g[k].recurso += op.recursoFinanceiroEmpregado;
-    g[k].gasto += op.valorGasto;
-    g[k].efetivo += op.qtdeEfetivo;
-    g[k].viaturas += op.qtdeViaturas;
+    g[k].recurso += op.recursoFinanceiroEmpregado || 0;
+    g[k].gasto += op.valorGasto || 0;
+    g[k].efetivo += op.qtdeEfetivo || 0;
+    g[k].viaturas += op.qtdeViaturas || 0;
   });
   return Object.entries(g)
     .map(([municipio, d]) => ({ municipio, ...d }))
@@ -148,8 +151,8 @@ const porTipo = computed(() => {
     const k = op.empregoPoliciciamento || "Não informado";
     if (!g[k]) g[k] = { count: 0, recurso: 0, efetivo: 0 };
     g[k].count++;
-    g[k].recurso += op.recursoFinanceiroEmpregado;
-    g[k].efetivo += op.qtdeEfetivo;
+    g[k].recurso += op.recursoFinanceiroEmpregado || 0;
+    g[k].efetivo += op.qtdeEfetivo || 0;
   });
   return Object.entries(g)
     .map(([tipo, d]) => ({ tipo, ...d }))
@@ -162,8 +165,8 @@ const porTipoPorCRP = computed(() => {
     const crp = op.comandoRegional || op.crp || "Não informado";
     if (!g[crp]) g[crp] = { count: 0, recurso: 0, efetivo: 0, crp };
     g[crp].count++;
-    g[crp].recurso += op.recursoFinanceiroEmpregado;
-    g[crp].efetivo += op.qtdeEfetivo;
+    g[crp].recurso += op.recursoFinanceiroEmpregado || 0;
+    g[crp].efetivo += op.qtdeEfetivo || 0;
   });
   return Object.entries(g)
     .map(([key, d]) => ({ crp: key, count: d.count, recurso: d.recurso, efetivo: d.efetivo }))
@@ -176,8 +179,8 @@ const porOrganizacao = computed(() => {
     const k = op.organizacaoPolicialMilitar || "Não informado";
     if (!g[k]) g[k] = { count: 0, recurso: 0, efetivo: 0 };
     g[k].count++;
-    g[k].recurso += op.recursoFinanceiroEmpregado;
-    g[k].efetivo += op.qtdeEfetivo;
+    g[k].recurso += op.recursoFinanceiroEmpregado || 0;
+    g[k].efetivo += op.qtdeEfetivo || 0;
   });
   return Object.entries(g)
     .map(([org, d]) => ({ org, ...d }))
@@ -190,7 +193,7 @@ const porArea = computed(() => {
     const k = op.area || "Não informado";
     if (!g[k]) g[k] = { count: 0, recurso: 0 };
     g[k].count++;
-    g[k].recurso += op.recursoFinanceiroEmpregado;
+    g[k].recurso += op.recursoFinanceiroEmpregado || 0;
   });
   return Object.entries(g)
     .map(([area, d]) => ({ area, ...d }))
@@ -198,23 +201,23 @@ const porArea = computed(() => {
 });
 
 const parseData = (dataStr: string | undefined | null): Date | null => {
-  if (!dataStr || typeof dataStr !== 'string') return null
-  const trimmed = dataStr.trim()
-  if (!trimmed) return null
-  
-  if (trimmed.includes('/')) {
-    const parts = trimmed.split('/')
+  if (!dataStr || typeof dataStr !== "string") return null;
+  const trimmed = dataStr.trim();
+  if (!trimmed) return null;
+
+  if (trimmed.includes("/")) {
+    const parts = trimmed.split("/");
     if (parts.length === 3) {
-      const [day, month, year] = parts.map(Number)
+      const [day, month, year] = parts.map(Number);
       if (day && month && year) {
-        return new Date(year, month - 1, day)
+        return new Date(year, month - 1, day);
       }
     }
   }
-  
-  const d = new Date(trimmed)
-  return isNaN(d.getTime()) ? null : d
-}
+
+  const d = new Date(trimmed);
+  return isNaN(d.getTime()) ? null : d;
+};
 
 const porMes = computed(() => {
   const mesesNomes: string[] = [
@@ -260,6 +263,336 @@ const formatCurrency = (v: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v);
 const formatDate = (d: string) => new Date(d).toLocaleDateString("pt-BR");
 const pct = (v: number, t: number) => (t > 0 ? Math.min((v / t) * 100, 100) : 0);
+
+const temFiltroAtivo = computed(
+  () =>
+    !!buscaTexto.value ||
+    !!periodoInicio.value ||
+    !!periodoFim.value ||
+    !!organizacaoSelecionada.value ||
+    !!filtroCRP.value ||
+    !!filtroPoliciamento.value ||
+    !!filtroTipoRecurso.value ||
+    !!filtroArea.value ||
+    !!filtroMunicipio.value ||
+    !!filtroOrgao.value,
+);
+
+const chipsFiltrosAtivos = computed(() => {
+  const chips: Array<[string, string]> = [];
+  if (buscaTexto.value) chips.push(["busca", buscaTexto.value]);
+  if (periodoInicio.value) chips.push(["início", new Date(periodoInicio.value).toLocaleDateString("pt-BR")]);
+  if (periodoFim.value) chips.push(["fim", new Date(periodoFim.value).toLocaleDateString("pt-BR")]);
+  if (organizacaoSelecionada.value) chips.push(["bpm", organizacaoSelecionada.value]);
+  if (filtroCRP.value) chips.push(["crp", filtroCRP.value]);
+  if (filtroPoliciamento.value) chips.push(["policiamento", filtroPoliciamento.value]);
+  if (filtroTipoRecurso.value) chips.push(["tipoRecurso", filtroTipoRecurso.value]);
+  if (filtroArea.value) chips.push(["area", filtroArea.value]);
+  if (filtroMunicipio.value) chips.push(["municipio", filtroMunicipio.value]);
+  if (filtroOrgao.value) chips.push(["orgao", filtroOrgao.value]);
+  return chips;
+});
+
+const removerChipFiltro = (campo: string) => {
+  switch (campo) {
+    case "busca": buscaTexto.value = ""; break;
+    case "início": periodoInicio.value = ""; break;
+    case "fim": periodoFim.value = ""; break;
+    case "bpm": organizacaoSelecionada.value = ""; break;
+    case "crp": filtroCRP.value = ""; break;
+    case "policiamento": filtroPoliciamento.value = ""; break;
+    case "tipoRecurso": filtroTipoRecurso.value = ""; break;
+    case "area": filtroArea.value = ""; break;
+    case "municipio": filtroMunicipio.value = ""; break;
+    case "orgao": filtroOrgao.value = ""; break;
+  }
+};
+
+// ---------- PDF ----------
+const gerarPDF = () => {
+  const dados = operacoesFiltradas.value;
+  const doc = new jsPDF({
+    orientation: "portrait",
+    unit: "mm",
+    format: "a4",
+  });
+
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const margin = 15;
+  const contentWidth = pageWidth - margin * 2;
+
+  // ---------- Cabeçalho ----------
+  doc.setFillColor(30, 58, 95); // #1e3a5f
+  doc.rect(0, 0, pageWidth, 40, "F");
+  doc.setFillColor(212, 160, 23); // #d4a017
+  doc.rect(0, 40, pageWidth, 4, "F");
+
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(20);
+  doc.setFont("helvetica", "bold");
+  doc.text("RELATÓRIO DE OPERAÇÕES POLICIAIS", margin, 22);
+
+  doc.setFontSize(11);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(200, 210, 220);
+  doc.text("Polícia Militar do Estado de Rondônia — Centro de Planejamento Operacional", margin, 32);
+
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(9);
+  doc.setFont("helvetica", "bold");
+  doc.text("Gerado em:", margin, 38);
+  doc.setFont("helvetica", "normal");
+  doc.text(new Date().toLocaleString("pt-BR"), margin + 25, 38);
+  doc.text(
+    `Período: ${periodoInicio.value ? new Date(periodoInicio.value).toLocaleDateString("pt-BR") : "início"} até ${periodoFim.value ? new Date(periodoFim.value).toLocaleDateString("pt-BR") : "hoje"}`,
+    margin,
+    44,
+  );
+
+  let y = 52;
+
+  // ---------- Resumo Executivo ----------
+  doc.setFontSize(13);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(30, 58, 95);
+  doc.text("RESUMO EXECUTIVO", margin, y);
+  y += 7;
+
+  const kpiRows = [
+    ["Total de Operações", totalOperacoes.value.toLocaleString("pt-BR")],
+    ["Efetivo Empregado", totalEfetivo.value.toLocaleString("pt-BR")],
+    ["Viaturas", totalViaturas.value.toLocaleString("pt-BR")],
+    ["Dias de Operação", totalDias.value.toLocaleString("pt-BR")],
+    ["Recurso Empregado", formatCurrency(totalRecurso.value)],
+    ["Valor Gasto", formatCurrency(totalGasto.value)],
+    ["Custo Médio por Dia", formatCurrency(custoPorDia.value)],
+    ["Custo Médio por Policial", formatCurrency(custoPorEfetivo.value)],
+    ["Taxa de Execução", taxaExecucao.value.toFixed(1) + "%"],
+    ["Municípios/Distritos", totalMunicipios.value.toString()],
+    ["Órgãos Demandantes", totalOrgaos.value.toString()],
+  ];
+
+  (doc as any).autoTable({
+    startY: y,
+    head: [["Indicador", "Valor"]],
+    body: kpiRows,
+    theme: "striped",
+    headStyles: { fillColor: [30, 58, 95], textColor: [255, 255, 255], fontSize: 9 },
+    bodyStyles: { fontSize: 9, textColor: [40, 40, 40] },
+    columnStyles: { 0: { fontStyle: "bold" }, 1: { halign: "right" } },
+    margin: { left: margin, right: margin },
+  });
+  y = (doc as any).lastAutoTable.finalY + 10;
+
+  // ---------- Filtros Aplicados ----------
+  doc.setFontSize(13);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(30, 58, 95);
+  doc.text("FILTROS APLICADOS", margin, y);
+  y += 7;
+
+  const filtros: Array<[string, string]> = [];
+  if (buscaTexto.value) filtros.push(["Busca", buscaTexto.value]);
+  if (periodoInicio.value)
+    filtros.push(["Período Início", new Date(periodoInicio.value).toLocaleDateString("pt-BR")]);
+  if (periodoFim.value)
+    filtros.push(["Período Fim", new Date(periodoFim.value).toLocaleDateString("pt-BR")]);
+  if (organizacaoSelecionada.value) filtros.push(["BPM/Organização", organizacaoSelecionada.value]);
+  if (filtroCRP.value) filtros.push(["CRP", filtroCRP.value]);
+  if (filtroPoliciamento.value) filtros.push(["Policiamento", filtroPoliciamento.value]);
+  if (filtroTipoRecurso.value) filtros.push(["Tipo de Recurso", filtroTipoRecurso.value]);
+  if (filtroArea.value) filtros.push(["Área", filtroArea.value]);
+  if (filtroMunicipio.value) filtros.push(["Município/Distrito", filtroMunicipio.value]);
+  if (filtroOrgao.value) filtros.push(["Órgão Demandante", filtroOrgao.value]);
+
+  if (filtros.length > 0) {
+    (doc as any).autoTable({
+      startY: y,
+      head: [["Filtro", "Valor"]],
+      body: filtros,
+      theme: "striped",
+      headStyles: { fillColor: [30, 58, 95], textColor: [255, 255, 255], fontSize: 9 },
+      bodyStyles: { fontSize: 9 },
+      columnStyles: { 0: { fontStyle: "bold" } },
+      margin: { left: margin, right: margin },
+    });
+    y = (doc as any).lastAutoTable.finalY + 10;
+  } else {
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(120, 120, 120);
+    doc.text("Nenhum filtro aplicado", margin, y);
+    y += 8;
+  }
+
+  // ---------- Por Município ----------
+  doc.setFontSize(13);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(30, 58, 95);
+  doc.text("OPERAÇÕES POR MUNICÍPIO / DISTRITO", margin, y);
+  y += 7;
+
+  if (porMunicipio.value.length > 0) {
+    (doc as any).autoTable({
+      startY: y,
+      head: [["Município / Distrito", "Operações", "Efetivo", "Viaturas", "Recurso Empregado"]],
+      body: porMunicipio.value.map((item) => [
+        item.municipio,
+        item.count.toString(),
+        item.efetivo.toString(),
+        item.viaturas.toString(),
+        formatCurrency(item.recurso),
+      ]),
+      theme: "striped",
+      headStyles: { fillColor: [30, 58, 95], textColor: [255, 255, 255], fontSize: 8 },
+      bodyStyles: { fontSize: 8 },
+      columnStyles: {
+        1: { halign: "center" },
+        2: { halign: "right" },
+        3: { halign: "right" },
+        4: { halign: "right" },
+      },
+      margin: { left: margin, right: margin },
+    });
+    y = (doc as any).lastAutoTable.finalY + 10;
+  } else {
+    doc.setFontSize(9);
+    doc.setTextColor(120, 120, 120);
+    doc.text("Nenhum dado encontrado", margin, y);
+    y += 8;
+  }
+
+  // ---------- Por BPM / Organização ----------
+  doc.setFontSize(13);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(30, 58, 95);
+  doc.text("OPERAÇÕES POR BPM / ORGANIZAÇÃO", margin, y);
+  y += 7;
+
+  if (porOrganizacao.value.length > 0) {
+    (doc as any).autoTable({
+      startY: y,
+      head: ["BPM / Organização", "Operações", "Recurso Empregado", "Efetivo"],
+      body: porOrganizacao.value.map((item) => [
+        item.org,
+        item.count.toString(),
+        formatCurrency(item.recurso),
+        item.efetivo.toString(),
+      ]),
+      theme: "striped",
+      headStyles: { fillColor: [30, 58, 95], textColor: [255, 255, 255], fontSize: 8 },
+      bodyStyles: { fontSize: 8 },
+      columnStyles: {
+        1: { halign: "center" },
+        2: { halign: "right" },
+        3: { halign: "center" },
+      },
+      margin: { left: margin, right: margin },
+    });
+    y = (doc as any).lastAutoTable.finalY + 10;
+  }
+
+  // ---------- Por CRP ----------
+  doc.setFontSize(13);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(30, 58, 95);
+  doc.text("OPERAÇÕES POR CRP", margin, y);
+  y += 7;
+
+  if (porTipoPorCRP.value.length > 0) {
+    (doc as any).autoTable({
+      startY: y,
+      head: ["CRP", "Operações", "Recurso Empregado", "Efetivo"],
+      body: porTipoPorCRP.value.map((item) => [
+        item.crp,
+        item.count.toString(),
+        formatCurrency(item.recurso),
+        item.efetivo.toString(),
+      ]),
+      theme: "striped",
+      headStyles: { fillColor: [30, 58, 95], textColor: [255, 255, 255], fontSize: 8 },
+      bodyStyles: { fontSize: 8 },
+      columnStyles: {
+        1: { halign: "center" },
+        2: { halign: "right" },
+        3: { halign: "center" },
+      },
+      margin: { left: margin, right: margin },
+    });
+    y = (doc as any).lastAutoTable.finalY + 10;
+  }
+
+  // ---------- Detalhamento ----------
+  doc.addPage();
+  y = margin;
+  doc.setFontSize(13);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(30, 58, 95);
+  doc.text("DETALHAMENTO DAS OPERAÇÕES", margin, y);
+  doc.setFontSize(9);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(120, 120, 120);
+  doc.text(`${dados.length} registro(s)`, margin + 150, y);
+  y += 8;
+
+  if (dados.length > 0) {
+    (doc as any).autoTable({
+      startY: y,
+      head: [
+        ["Operação", "Município", "Data Início", "Dias", "Efetivo", "Viaturas", "Recurso", "BPM", "CRP"],
+      ],
+      body: dados.map((op) => [
+        op.nomeOperacaoApoio || "-",
+        op.municipio || "-",
+        op.diaInicio ? formatDate(op.diaInicio) : "-",
+        op.totalDias?.toString() || "-",
+        op.qtdeEfetivo?.toString() || "-",
+        op.qtdeViaturas?.toString() || "-",
+        formatCurrency(op.recursoFinanceiroEmpregado || 0),
+        op.organizacaoPolicialMilitar || "-",
+        op.comandoRegional || op.crp || "-",
+      ]),
+      theme: "striped",
+      headStyles: { fillColor: [30, 58, 95], textColor: [255, 255, 255], fontSize: 7 },
+      bodyStyles: { fontSize: 7 },
+      columnStyles: {
+        0: { cellWidth: 45 },
+        1: { cellWidth: 25 },
+        2: { cellWidth: 18 },
+        3: { cellWidth: 12, halign: "center" },
+        4: { cellWidth: 15, halign: "center" },
+        5: { cellWidth: 15, halign: "center" },
+        6: { cellWidth: 30, halign: "right" },
+        7: { cellWidth: 25 },
+        8: { cellWidth: 20 },
+      },
+      margin: { left: margin, right: margin },
+    });
+  } else {
+    doc.setFontSize(9);
+    doc.setTextColor(120, 120, 120);
+    doc.text("Nenhuma operação encontrada com os filtros selecionados.", margin, y + 10);
+  }
+
+  // Rodapé
+  const totalPages = doc.internal.pages.length;
+  for (let i = 1; i <= totalPages; i++) {
+    doc.setPage(i);
+    doc.setFontSize(7);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(120, 120, 120);
+    doc.text(
+      `Página ${i} de ${totalPages} — Relatório de Operações Policiais — PMRO`,
+      pageWidth - margin - 60,
+      pageHeight - 8,
+      { align: "right" },
+    );
+  }
+
+  const nomeArquivo = `relatorio_operacoes_${new Date().toISOString().split("T")[0]}.pdf`;
+  doc.save(nomeArquivo);
+};
 
 const gerarCSV = () => {
   const headers = [
@@ -307,22 +640,24 @@ const gerarCSV = () => {
   link.click();
   URL.revokeObjectURL(url);
 };
-
-const imprimir = () => window.print();
 </script>
 
 <template>
   <div class="space-y-6 print:space-y-4">
     <!-- Header -->
-    <div class="flex items-center justify-between print:hidden">
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 print:hidden">
       <div>
-        <h1 class="text-2xl font-bold text-(--color-text-primary)">Relatórios</h1>
-        <p class="text-(--color-text-muted)">Relatórios gerenciais e operacionais</p>
+        <h1 class="text-2xl font-bold text-(--color-text-primary) tracking-tight">
+          Relatórios
+        </h1>
+        <p class="text-(--color-text-muted)">
+          Relatórios gerenciais e operacionais
+        </p>
       </div>
       <div class="flex items-center gap-2">
         <button
-          @click="imprimir"
-          class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-(--color-border) text-(--color-text-secondary) text-sm font-medium hover:bg-(--color-surface-elevated) transition-colors"
+          @click="gerarPDF"
+          class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-(--color-pmro) hover:bg-(--color-pmro)/90 text-white text-sm font-semibold transition-colors shadow-sm"
         >
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path
@@ -332,11 +667,11 @@ const imprimir = () => window.print();
               d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"
             />
           </svg>
-          Imprimir
+          Baixar PDF
         </button>
         <button
           @click="gerarCSV"
-          class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-(--color-pmro) hover:bg-(--color-pmro-blue) text-white text-sm font-medium transition-colors"
+          class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-(--color-border) text-(--color-text-secondary) text-sm font-medium hover:bg-(--color-surface-elevated) transition-colors"
         >
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path
@@ -371,16 +706,63 @@ const imprimir = () => window.print();
     </div>
 
     <!-- Filters -->
-    <div class="card p-4 print:hidden">
-      <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
-        <div class="lg:col-span-2">
-          <label class="block text-xs font-medium text-(--color-text-secondary) mb-1">Buscar</label>
+    <div class="card p-5 rounded-xl border border-(--color-border-subtle) bg-(--color-surface) print:hidden">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2">
+          <svg class="w-4 h-4 text-(--color-text-muted)" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <h3 class="text-sm font-semibold text-(--color-text-primary)">Filtros</h3>
+        </div>
+        <button
+          @click="
+            periodoInicio = anoCorrente + '-01-01';
+            periodoFim = '';
+            organizacaoSelecionada = '';
+            filtroCRP = '';
+            filtroPoliciamento = '';
+            filtroTipoRecurso = '';
+            filtroArea = '';
+            filtroMunicipio = '';
+            filtroOrgao = '';
+            buscaTexto = '';
+          "
+          :disabled="!temFiltroAtivo"
+          class="text-xs font-medium text-(--color-pmro) hover:text-(--color-pmro) hover:underline disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+        >
+          Limpar tudo
+        </button>
+      </div>
+
+      <div v-if="temFiltroAtivo" class="flex flex-wrap gap-2 mb-4">
+        <span
+          v-for="[, valor] in chipsFiltrosAtivos"
+          :key="valor"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-(--color-pmro)/10 text-(--color-pmro) text-xs font-medium border border-(--color-pmro)/20"
+        >
+          <span>{{ valor }}</span>
+          <button
+            @click="removerChipFiltro(valor)"
+            class="ml-1 hover:bg-(--color-pmro) hover:text-white transition-colors"
+          >
+            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
+        <div class="sm:col-span-2">
+          <label class="block text-xs font-medium text-(--color-text-muted) uppercase tracking-wider mb-1">
+            Buscar
+          </label>
           <div class="relative">
             <input
               v-model="buscaTexto"
               type="text"
               placeholder="Nome, SEI ou Código SISEG..."
-              class="w-full border border-(--color-border) rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-(--color-pmro)/20 focus:border-(--color-pmro) pl-9"
+              class="w-full border border-(--color-border) rounded-lg px-3 py-2 text-sm pl-9 focus:outline-none focus:ring-1 focus:ring-(--color-pmro) focus:border-(--color-pmro)"
             />
             <svg
               class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-(--color-text-muted)"
@@ -398,116 +780,118 @@ const imprimir = () => window.print();
           </div>
         </div>
         <div>
-          <label class="block text-xs font-medium text-(--color-text-secondary) mb-1">Período Início</label>
+          <label class="block text-xs font-medium text-(--color-text-muted) uppercase tracking-wider mb-1">
+            Período Início
+          </label>
           <input
             v-model="periodoInicio"
             type="date"
             :min="dataMinimaLancamento"
-            class="w-full border border-(--color-border) rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-(--color-pmro)/20 focus:border-(--color-pmro)"
+            class="w-full border border-(--color-border) rounded-lg px-3 py-2 text-sm bg-(--color-background) focus:outline-none focus:ring-1 focus:ring-(--color-pmro) focus:border-(--color-pmro)"
           />
         </div>
         <div>
-          <label class="block text-xs font-medium text-(--color-text-secondary) mb-1">Período Fim</label>
+          <label class="block text-xs font-medium text-(--color-text-muted) uppercase tracking-wider mb-1">
+            Período Fim
+          </label>
           <input
             v-model="periodoFim"
             type="date"
-            class="w-full border border-(--color-border) rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-(--color-pmro)/20 focus:border-(--color-pmro)"
+            class="w-full border border-(--color-border) rounded-lg px-3 py-2 text-sm bg-(--color-background) focus:outline-none focus:ring-1 focus:ring-(--color-pmro) focus:border-(--color-pmro)"
           />
         </div>
         <div>
-          <label class="block text-xs font-medium text-(--color-text-secondary) mb-1">BPM</label>
+          <label class="block text-xs font-medium text-(--color-text-muted) uppercase tracking-wider mb-1">
+            BPM / Organização
+          </label>
           <select
             v-model="organizacaoSelecionada"
-            class="w-full border border-(--color-border) rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-(--color-pmro)/20 focus:border-(--color-pmro)"
+            class="w-full border border-(--color-border) rounded-lg px-3 py-2 text-sm bg-(--color-background) focus:outline-none focus:ring-1 focus:ring-(--color-pmro) focus:border-(--color-pmro)"
           >
             <option value="">Todos</option>
             <option v-for="op in organizacoesUnicas" :key="op" :value="op">{{ op }}</option>
           </select>
         </div>
         <div>
-          <label class="block text-xs font-medium text-(--color-text-secondary) mb-1">CRP</label>
+          <label class="block text-xs font-medium text-(--color-text-muted) uppercase tracking-wider mb-1">
+            CRP
+          </label>
           <select
             v-model="filtroCRP"
-            class="w-full border border-(--color-border) rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-(--color-pmro)/20 focus:border-(--color-pmro)"
+            class="w-full border border-(--color-border) rounded-lg px-3 py-2 text-sm bg-(--color-background) focus:outline-none focus:ring-1 focus:ring-(--color-pmro) focus:border-(--color-pmro)"
           >
             <option value="">Todos</option>
             <option v-for="c in crpsUnicos" :key="c" :value="c">{{ c }}</option>
           </select>
         </div>
         <div>
-          <label class="block text-xs font-medium text-(--color-text-secondary) mb-1">Policiamento Empregado</label>
+          <label class="block text-xs font-medium text-(--color-text-muted) uppercase tracking-wider mb-1">
+            Policiamento Empregado
+          </label>
           <select
             v-model="filtroPoliciamento"
-            class="w-full border border-(--color-border) rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-(--color-pmro)/20 focus:border-(--color-pmro)"
+            class="w-full border border-(--color-border) rounded-lg px-3 py-2 text-sm bg-(--color-background) focus:outline-none focus:ring-1 focus:ring-(--color-pmro) focus:border-(--color-pmro)"
           >
             <option value="">Todos</option>
             <option v-for="p in policiamentosUnicos" :key="p" :value="p">{{ p }}</option>
           </select>
         </div>
         <div>
-          <label class="block text-xs font-medium text-(--color-text-secondary) mb-1">Tipo de Recurso</label>
+          <label class="block text-xs font-medium text-(--color-text-muted) uppercase tracking-wider mb-1">
+            Tipo de Recurso
+          </label>
           <select
             v-model="filtroTipoRecurso"
-            class="w-full border border-(--color-border) rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-(--color-pmro)/20 focus:border-(--color-pmro)"
+            class="w-full border border-(--color-border) rounded-lg px-3 py-2 text-sm bg-(--color-background) focus:outline-none focus:ring-1 focus:ring-(--color-pmro) focus:border-(--color-pmro)"
           >
             <option value="">Todos</option>
             <option v-for="t in tiposRecursoUnicos" :key="t" :value="t">{{ t }}</option>
           </select>
         </div>
         <div>
-          <label class="block text-xs font-medium text-(--color-text-secondary) mb-1">Área</label>
+          <label class="block text-xs font-medium text-(--color-text-muted) uppercase tracking-wider mb-1">
+            Área
+          </label>
           <select
             v-model="filtroArea"
-            class="w-full border border-(--color-border) rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-(--color-pmro)/20 focus:border-(--color-pmro)"
+            class="w-full border border-(--color-border) rounded-lg px-3 py-2 text-sm bg-(--color-background) focus:outline-none focus:ring-1 focus:ring-(--color-pmro) focus:border-(--color-pmro)"
           >
             <option value="">Todas</option>
             <option v-for="a in areasUnicas" :key="a" :value="a">{{ a }}</option>
           </select>
         </div>
         <div>
-          <label class="block text-xs font-medium text-(--color-text-secondary) mb-1">Município/Distrito</label>
+          <label class="block text-xs font-medium text-(--color-text-muted) uppercase tracking-wider mb-1">
+            Município/Distrito
+          </label>
           <select
             v-model="filtroMunicipio"
-            class="w-full border border-(--color-border) rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-(--color-pmro)/20 focus:border-(--color-pmro)"
+            class="w-full border border-(--color-border) rounded-lg px-3 py-2 text-sm bg-(--color-background) focus:outline-none focus:ring-1 focus:ring-(--color-pmro) focus:border-(--color-pmro)"
           >
             <option value="">Todos</option>
             <option v-for="m in municipiosUnicos" :key="m" :value="m">{{ m }}</option>
           </select>
         </div>
         <div>
-          <label class="block text-xs font-medium text-(--color-text-secondary) mb-1">Órgão Demandante</label>
+          <label class="block text-xs font-medium text-(--color-text-muted) uppercase tracking-wider mb-1">
+            Órgão Demandante
+          </label>
           <select
             v-model="filtroOrgao"
-            class="w-full border border-(--color-border) rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-(--color-pmro)/20 focus:border-(--color-pmro)"
+            class="w-full border border-(--color-border) rounded-lg px-3 py-2 text-sm bg-(--color-background) focus:outline-none focus:ring-1 focus:ring-(--color-pmro) focus:border-(--color-pmro)"
           >
             <option value="">Todos</option>
             <option v-for="o in orgaosUnicos" :key="o" :value="o">{{ o }}</option>
           </select>
-        </div>
-        <div class="flex items-end">
-          <button
-            @click="
-              periodoInicio = anoCorrente + '-01-01';
-              periodoFim = '';
-              organizacaoSelecionada = '';
-              filtroCRP = '';
-              filtroPoliciamento = '';
-              filtroTipoRecurso = '';
-              filtroArea = '';
-              filtroMunicipio = '';
-              filtroOrgao = '';
-            "
-            class="w-full border border-(--color-border) text-(--color-text-secondary) text-sm font-medium py-2 px-3 rounded-lg hover:bg-(--color-surface-elevated) transition-colors"
-          >
-            Limpar Filtros
-          </button>
         </div>
       </div>
     </div>
 
     <!-- KPI Row 1: Financial -->
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-      <div class="card p-5 flex items-center gap-4">
+      <div
+        class="card p-5 rounded-xl border border-(--color-border-subtle) bg-(--color-surface) flex items-center gap-4"
+      >
         <div
           class="w-11 h-11 rounded-lg bg-(--color-pmro)/10 flex items-center justify-center flex-shrink-0"
         >
@@ -521,15 +905,21 @@ const imprimir = () => window.print();
           </svg>
         </div>
         <div class="min-w-0">
-          <p class="text-xs text-(--color-text-muted) uppercase tracking-wide truncate">
+          <p class="text-xs font-medium text-(--color-text-muted) uppercase tracking-wider truncate">
             Recurso Financeiro Empregado
           </p>
-          <p class="text-xl font-bold text-(--color-text-primary) truncate">{{ formatCurrency(totalRecurso) }}</p>
+          <p class="text-xl font-bold text-(--color-text-primary) truncate">
+            {{ formatCurrency(totalRecurso) }}
+          </p>
         </div>
       </div>
 
-      <div class="card p-5 flex items-center gap-4">
-        <div class="w-11 h-11 rounded-lg bg-(--color-pmro-blue)/10 flex items-center justify-center flex-shrink-0">
+      <div
+        class="card p-5 rounded-xl border border-(--color-border-subtle) bg-(--color-surface) flex items-center gap-4"
+      >
+        <div
+          class="w-11 h-11 rounded-lg bg-(--color-pmro-blue)/10 flex items-center justify-center flex-shrink-0"
+        >
           <svg class="w-5 h-5 text-(--color-pmro-blue)" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path
               stroke-linecap="round"
@@ -540,13 +930,19 @@ const imprimir = () => window.print();
           </svg>
         </div>
         <div class="min-w-0">
-          <p class="text-xs text-(--color-text-muted) uppercase tracking-wide truncate">Custo Médio por Dia</p>
-          <p class="text-xl font-bold text-(--color-text-primary) truncate">{{ formatCurrency(custoPorDia) }}</p>
+          <p class="text-xs font-medium text-(--color-text-muted) uppercase tracking-wider truncate">
+            Custo Médio por Dia
+          </p>
+          <p class="text-xl font-bold text-(--color-text-primary) truncate">
+            {{ formatCurrency(custoPorDia) }}
+          </p>
           <p class="text-xs text-(--color-text-muted) mt-0.5">Recurso ÷ Total de Dias</p>
         </div>
       </div>
 
-      <div class="card p-5 flex items-center gap-4">
+      <div
+        class="card p-5 rounded-xl border border-(--color-border-subtle) bg-(--color-surface) flex items-center gap-4"
+      >
         <div
           class="w-11 h-11 rounded-lg bg-(--color-pmro-accent)/10 flex items-center justify-center flex-shrink-0"
         >
@@ -565,7 +961,7 @@ const imprimir = () => window.print();
           </svg>
         </div>
         <div class="min-w-0">
-          <p class="text-xs text-(--color-text-muted) uppercase tracking-wide truncate">
+          <p class="text-xs font-medium text-(--color-text-muted) uppercase tracking-wider truncate">
             Custo Médio por Policial
           </p>
           <p class="text-xl font-bold text-(--color-text-primary) truncate">
@@ -578,36 +974,47 @@ const imprimir = () => window.print();
 
     <!-- KPI Row 2: Operational -->
     <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-      <div class="card p-4 text-center">
-        <p class="text-xs text-(--color-text-muted) mb-1">Total de Operações</p>
+      <div class="card p-4 rounded-xl border border-(--color-border-subtle) bg-(--color-surface) text-center">
+        <p class="text-xs font-medium text-(--color-text-muted) uppercase tracking-wider mb-1">
+          Total de Operações
+        </p>
         <p class="text-2xl font-bold text-(--color-pmro)">{{ totalOperacoes }}</p>
       </div>
-      <div class="card p-4 text-center">
-        <p class="text-xs text-(--color-text-muted) mb-1">Total de Policiais</p>
+      <div class="card p-4 rounded-xl border border-(--color-border-subtle) bg-(--color-surface) text-center">
+        <p class="text-xs font-medium text-(--color-text-muted) uppercase tracking-wider mb-1">
+          Total de Policiais
+        </p>
         <p class="text-2xl font-bold text-(--color-pmro)">{{ totalEfetivo.toLocaleString("pt-BR") }}</p>
       </div>
-      <div class="card p-4 text-center">
-        <p class="text-xs text-(--color-text-muted) mb-1">Total de Viaturas</p>
+      <div class="card p-4 rounded-xl border border-(--color-border-subtle) bg-(--color-surface) text-center">
+        <p class="text-xs font-medium text-(--color-text-muted) uppercase tracking-wider mb-1">
+          Total de Viaturas
+        </p>
         <p class="text-2xl font-bold text-(--color-pmro)">{{ totalViaturas.toLocaleString("pt-BR") }}</p>
       </div>
-      <div class="card p-4 text-center">
-        <p class="text-xs text-(--color-text-muted) mb-1">Total de Dias</p>
+      <div class="card p-4 rounded-xl border border-(--color-border-subtle) bg-(--color-surface) text-center">
+        <p class="text-xs font-medium text-(--color-text-muted) uppercase tracking-wider mb-1">
+          Total de Dias
+        </p>
         <p class="text-2xl font-bold text-(--color-pmro)">{{ totalDias.toLocaleString("pt-BR") }}</p>
       </div>
-      <div class="card p-4 text-center">
-        <p class="text-xs text-(--color-text-muted) mb-1">Municípios/Distritos</p>
+      <div class="card p-4 rounded-xl border border-(--color-border-subtle) bg-(--color-surface) text-center">
+        <p class="text-xs font-medium text-(--color-text-muted) uppercase tracking-wider mb-1">
+          Municípios/Distritos
+        </p>
         <p class="text-2xl font-bold text-(--color-pmro)">{{ totalMunicipios }}</p>
       </div>
-      <div class="card p-4 text-center">
-        <p class="text-xs text-(--color-text-muted) mb-1">Órgãos Demandantes</p>
+      <div class="card p-4 rounded-xl border border-(--color-border-subtle) bg-(--color-surface) text-center">
+        <p class="text-xs font-medium text-(--color-text-muted) uppercase tracking-wider mb-1">
+          Órgãos Demandantes
+        </p>
         <p class="text-2xl font-bold text-(--color-pmro)">{{ totalOrgaos }}</p>
       </div>
     </div>
 
     <!-- Charts Row -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <!-- Operações por Mês -->
-      <div class="card p-6">
+      <div class="card p-6 rounded-xl border border-(--color-border-subtle) bg-(--color-surface)">
         <h2 class="text-base font-semibold text-(--color-text-primary) mb-4">Operações por Mês</h2>
         <div class="flex items-end justify-between h-36 gap-1">
           <div v-for="item in porMes" :key="item.mes" class="flex flex-col items-center flex-1">
@@ -624,8 +1031,7 @@ const imprimir = () => window.print();
         </div>
       </div>
 
-      <!-- Operações por Área -->
-      <div class="card p-6">
+      <div class="card p-6 rounded-xl border border-(--color-border-subtle) bg-(--color-surface)">
         <h2 class="text-base font-semibold text-(--color-text-primary) mb-4">Operações por Área</h2>
         <div class="space-y-3">
           <div v-for="item in porArea" :key="item.area" class="flex items-center gap-3">
@@ -651,8 +1057,7 @@ const imprimir = () => window.print();
         </div>
       </div>
 
-      <!-- Operações por Tipo de Policiamento -->
-      <div class="card p-6">
+      <div class="card p-6 rounded-xl border border-(--color-border-subtle) bg-(--color-surface)">
         <h2 class="text-base font-semibold text-(--color-text-primary) mb-4">
           Operações por Tipo de Policiamento
         </h2>
@@ -682,8 +1087,7 @@ const imprimir = () => window.print();
         </div>
       </div>
 
-      <!-- Operações por Organização -->
-      <div class="card p-6">
+      <div class="card p-6 rounded-xl border border-(--color-border-subtle) bg-(--color-surface)">
         <h2 class="text-base font-semibold text-(--color-text-primary) mb-4">Operações por CRP</h2>
         <div class="space-y-3">
           <div v-for="item in porTipoPorCRP" :key="item.crp" class="flex items-center gap-3">
@@ -714,8 +1118,7 @@ const imprimir = () => window.print();
 
     <!-- Tables Row -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <!-- Por Município -->
-      <div class="card p-6">
+      <div class="card p-6 rounded-xl border border-(--color-border-subtle) bg-(--color-surface)">
         <h2 class="text-base font-semibold text-(--color-text-primary) mb-4">Operações por Município</h2>
         <div class="table-container !border-0 !rounded-none !shadow-none !bg-transparent !overflow-visible">
           <table class="custom-table custom-table-dense">
@@ -751,8 +1154,7 @@ const imprimir = () => window.print();
         </div>
       </div>
 
-      <!-- Operações por BPM -->
-      <div class="card p-6">
+      <div class="card p-6 rounded-xl border border-(--color-border-subtle) bg-(--color-surface)">
         <h2 class="text-base font-semibold text-(--color-text-primary) mb-4">Operações por BPM</h2>
         <div class="table-container !border-0 !rounded-none !shadow-none !bg-transparent !overflow-visible">
           <table class="custom-table custom-table-dense">
@@ -788,59 +1190,95 @@ const imprimir = () => window.print();
     </div>
 
     <!-- Detail Table -->
-    <div class="card p-6">
+    <div class="card p-6 rounded-xl border border-(--color-border-subtle) bg-(--color-surface)">
       <div class="flex items-center justify-between mb-4">
         <h2 class="text-base font-semibold text-(--color-text-primary)">Detalhamento das Operações</h2>
         <span class="text-xs text-(--color-text-muted) bg-(--color-surface-elevated) px-2 py-1 rounded-full"
           >{{ operacoesFiltradas.length }} registros</span
         >
       </div>
-      <div class="table-container">
-        <table class="custom-table custom-table-dense">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
           <thead>
-            <tr>
-              <th>Operação</th>
-              <th>Município/Distrito</th>
-              <th>Data Início</th>
-              <th class="text-center">Dias</th>
-              <th class="text-center">Efetivo</th>
-              <th class="text-center">Viaturas</th>
-              <th class="text-right">Recurso</th>
-              <th>BPM</th>
-              <th>CRP</th>
+            <tr class="bg-(--color-surface-elevated)/50 border-b border-(--color-border-subtle)">
+              <th class="px-4 py-3 text-left text-xs font-semibold text-(--color-text-muted) uppercase tracking-wider">
+                Operação
+              </th>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-(--color-text-muted) uppercase tracking-wider">
+                Município/Distrito
+              </th>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-(--color-text-muted) uppercase tracking-wider">
+                Data Início
+              </th>
+              <th class="px-4 py-3 text-right text-xs font-semibold text-(--color-text-muted) uppercase tracking-wider">
+                Dias
+              </th>
+              <th class="px-4 py-3 text-right text-xs font-semibold text-(--color-text-muted) uppercase tracking-wider">
+                Efetivo
+              </th>
+              <th class="px-4 py-3 text-right text-xs font-semibold text-(--color-text-muted) uppercase tracking-wider">
+                Viaturas
+              </th>
+              <th class="px-4 py-3 text-right text-xs font-semibold text-(--color-text-muted) uppercase tracking-wider">
+                Recurso
+              </th>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-(--color-text-muted) uppercase tracking-wider">
+                BPM
+              </th>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-(--color-text-muted) uppercase tracking-wider">
+                CRP
+              </th>
             </tr>
           </thead>
-          <tbody>
-            <tr v-for="op in operacoesFiltradas" :key="op.id">
-              <td class="font-medium text-(--color-pmro)">
-                <router-link :to="`/operacoes/${op.id}`" class="hover:underline">
-                  {{ op.nomeOperacaoApoio }}
-                </router-link>
+          <tbody class="divide-y divide-(--color-border-subtle)">
+            <tr
+              v-for="op in operacoesFiltradas"
+              :key="op.id"
+              class="hover:bg-(--color-surface-elevated) transition-colors group"
+            >
+              <td class="px-4 py-4 text-(--color-text-primary) font-medium">
+                {{ op.nomeOperacaoApoio || "-" }}
               </td>
-              <td class="text-(--color-text-secondary)">{{ op.municipio }}</td>
-              <td class="text-(--color-text-muted) whitespace-nowrap">
-                {{ formatDate(op.diaInicio) }}
+              <td class="px-4 py-4 text-(--color-text-secondary) whitespace-nowrap">
+                {{ op.municipio || "-" }}
               </td>
-              <td class="text-center text-(--color-text-secondary)">{{ op.totalDias }}</td>
-              <td class="text-center text-(--color-text-secondary)">{{ op.qtdeEfetivo }}</td>
-              <td class="text-center text-(--color-text-secondary)">{{ op.qtdeViaturas }}</td>
-              <td class="text-right text-(--color-text-secondary) font-medium">
-                {{ formatCurrency(op.recursoFinanceiroEmpregado) }}
+              <td class="px-4 py-4 text-(--color-text-muted) whitespace-nowrap">
+                {{ op.diaInicio ? formatDate(op.diaInicio) : "-" }}
               </td>
-              <td class="text-(--color-text-secondary) text-xs">
+              <td class="px-4 py-4 text-right text-(--color-text-secondary) whitespace-nowrap">
+                {{ op.totalDias }}
+              </td>
+              <td class="px-4 py-4 text-right text-(--color-text-secondary) font-medium whitespace-nowrap">
+                {{ op.qtdeEfetivo }}
+              </td>
+              <td class="px-4 py-4 text-right text-(--color-text-secondary) font-medium whitespace-nowrap">
+                {{ op.qtdeViaturas }}
+              </td>
+              <td class="px-4 py-4 text-right text-(--color-pmro-gold) font-medium">
+                {{ formatCurrency(op.recursoFinanceiroEmpregado || 0) }}
+              </td>
+              <td class="px-4 py-4 text-(--color-text-secondary) whitespace-nowrap">
                 {{ op.organizacaoPolicialMilitar || "-" }}
               </td>
-              <td class="text-(--color-text-secondary) text-xs">
+              <td class="px-4 py-4 text-(--color-text-secondary) whitespace-nowrap">
                 {{ op.comandoRegional || op.crp || "-" }}
-              </td>
-            </tr>
-            <tr v-if="!operacoesFiltradas.length">
-              <td colspan="9" class="py-6 text-center text-(--color-text-muted) text-xs">
-                Nenhuma operação encontrada com os filtros selecionados.
               </td>
             </tr>
           </tbody>
         </table>
+      </div>
+      <div v-if="operacoesFiltradas.length === 0" class="py-16 text-center">
+        <div class="w-16 h-16 rounded-full bg-(--color-background) flex items-center justify-center mx-auto mb-4 text-(--color-text-muted)">
+          <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 11l3-3m0 0l3 3m-3-3v12m0 0l-3 3m3-3l-3 3" />
+          </svg>
+        </div>
+        <h3 class="text-lg font-semibold text-(--color-text-primary) mb-2">
+          Nenhuma operação encontrada
+        </h3>
+        <p class="text-(--color-text-muted) mb-6 max-w-sm mx-auto">
+          Ajuste os filtros selecionados para exibir os registros disponíveis.
+        </p>
       </div>
     </div>
   </div>
@@ -848,24 +1286,17 @@ const imprimir = () => window.print();
 
 <style>
 @media print {
-  /* KPI grids: force 4 columns */
   .grid-cols-2 {
     grid-template-columns: repeat(4, 1fr) !important;
   }
-
-  /* Charts: side by side */
   .lg\:grid-cols-2 {
     grid-template-columns: repeat(2, 1fr) !important;
   }
-
-  /* Bar charts: keep colors */
   .bg-\[\#1e3a5f\] {
     background-color: #1e3a5f !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
-
-  /* Avoid breaking tables across pages */
   table {
     page-break-inside: auto;
   }
@@ -875,8 +1306,6 @@ const imprimir = () => window.print();
   thead {
     display: table-header-group;
   }
-
-  /* Space between sections */
   .space-y-6 > * + * {
     margin-top: 12pt !important;
   }

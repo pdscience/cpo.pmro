@@ -269,7 +269,7 @@ git commit -m "Adiciona tipos e utilitarios de filtros e indicadores do dashboar
 
 **Files:**
 - Create: `src/utils/mapaOperacoes.ts`
-- Test: `src/__tests__/mapaOperacoes.spec.ts`
+- Test: `src/__tests__/agregacaoMapa.spec.ts`
 
 **Interfaces:**
 - Consumes: `Operacao`; `municipiosDaOperacao` de `src/utils/dashboard.ts`.
@@ -281,7 +281,7 @@ git commit -m "Adiciona tipos e utilitarios de filtros e indicadores do dashboar
 - [ ] **Step 1: Escrever os testes falhando**
 
 ```ts
-// src/__tests__/mapaOperacoes.spec.ts
+// src/__tests__/agregacaoMapa.spec.ts
 import { describe, expect, it } from "vitest";
 
 import type { Operacao } from "@/types";
@@ -351,7 +351,7 @@ describe("mapaOperacoes", () => {
 
 - [ ] **Step 2: Rodar e confirmar a falha**
 
-Run: `npx vitest run src/__tests__/mapaOperacoes.spec.ts`
+Run: `npx vitest run src/__tests__/agregacaoMapa.spec.ts`
 Expected: FAIL — módulo inexistente.
 
 - [ ] **Step 3: Implementar `src/utils/mapaOperacoes.ts`**
@@ -360,13 +360,13 @@ Expected: FAIL — módulo inexistente.
 
 - [ ] **Step 4: Rodar e confirmar verde**
 
-Run: `npx vitest run src/__tests__/mapaOperacoes.spec.ts`
+Run: `npx vitest run src/__tests__/agregacaoMapa.spec.ts`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/utils/mapaOperacoes.ts src/__tests__/mapaOperacoes.spec.ts
+git add src/utils/mapaOperacoes.ts src/__tests__/agregacaoMapa.spec.ts
 git commit -m "Agrega operacoes por municipio para o mapa"
 ```
 

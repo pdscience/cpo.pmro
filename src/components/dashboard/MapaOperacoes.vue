@@ -7,8 +7,10 @@ import "leaflet/dist/leaflet.css";
 import malhaMunicipiosRO from "@/assets/municipios-ro.json";
 import type { Operacao } from "@/types";
 import {
+  CHAVE_NAO_INFORMADO,
   coordenadasMunicipiosRO,
   encontrarChaveMunicipio,
+  localidadesEspeciaisRO,
 } from "@/utils/coordenadas";
 import {
   agregarPorMunicipio,
@@ -66,7 +68,11 @@ let overflowAnterior = "";
 let camadas: L.CircleMarker[] = [];
 
 const dadosPorMunicipio = computed(() =>
-  agregarPorMunicipio(props.operacoes, encontrarChaveMunicipio),
+  agregarPorMunicipio(
+    props.operacoes,
+    encontrarChaveMunicipio,
+    CHAVE_NAO_INFORMADO,
+  ),
 );
 
 const totalOperacoes = computed(() => props.operacoes.length);
@@ -83,9 +89,18 @@ const redimensionar = () => {
 const montarPopup = (municipio: string) => {
   const info = dadosPorMunicipio.value[municipio];
   const nomeSeguro = escaparHtml(municipio);
+  const especial = localidadesEspeciaisRO[municipio];
+  const aviso = especial
+    ? especial.tipo === "nao-informado"
+      ? "<br><small>Operações sem município informado na planilha</small>"
+      : "<br><small>Localidade especial (não é sede municipal)</small>"
+    : "";
+  const rotuloBotao = especial
+    ? "Filtrar esta localidade"
+    : "Filtrar este município";
 
   if (!info) {
-    return `<b>${nomeSeguro}</b><br><small>Nenhuma operação registrada</small>`;
+    return `<b>${nomeSeguro}</b>${aviso}<br><small>Nenhuma operação registrada</small>`;
   }
 
   const nomes = info.nomes
@@ -94,7 +109,7 @@ const montarPopup = (municipio: string) => {
     .join(", ");
 
   return `<div style="min-width:190px">
-      <b style="font-size:14px">${nomeSeguro}</b>
+      <b style="font-size:14px">${nomeSeguro}</b>${aviso}
       <hr style="margin:5px 0">
       <b>Operações:</b> ${formatarNumero(info.count)}<br>
       <b>Efetivo total:</b> ${formatarNumero(info.efetivo)}
@@ -105,7 +120,7 @@ const montarPopup = (municipio: string) => {
         data-filtrar-municipio="${nomeSeguro}"
         style="margin-top:8px;width:100%;cursor:pointer;border:0;border-radius:6px;background:var(--color-pmro-blue);color:#fff;font-size:12px;font-weight:600;padding:6px 8px"
       >
-        Filtrar este município
+        ${rotuloBotao}
       </button>
     </div>`;
 };
@@ -209,6 +224,32 @@ const desenharLocalidades = () => {
       weight: destaque ? 3 : 2,
       opacity: 1,
       fillOpacity: 0.85,
+    })
+      .addTo(map!)
+      .bindPopup(montarPopup(localidade))
+      .bindTooltip(montarTooltip(localidade, info?.count ?? 0), {
+        direction: "top",
+      });
+
+    camadas.push(camada);
+  }
+
+  for (const [localidade, localidadeEspecial] of Object.entries(
+    localidadesEspeciaisRO,
+  )) {
+    const info = dadosPorMunicipio.value[localidade];
+    const destaque = estaDestacado(localidade);
+    if (!info && !destaque) continue;
+
+    const raioBase = info ? calcularRaio(info.count) : 7;
+    const camada = L.circleMarker(localidadeEspecial.coords, {
+      radius: destaque ? Math.max(raioBase, 9) : raioBase,
+      fillColor: "#f59e0b",
+      color: destaque ? "#d4a017" : "#92400e",
+      weight: destaque ? 3 : 2,
+      opacity: 1,
+      fillOpacity: 0.9,
+      dashArray: "4 3",
     })
       .addTo(map!)
       .bindPopup(montarPopup(localidade))
@@ -448,6 +489,12 @@ watch(
           class="h-3 w-3 rounded-sm border-2 border-(--color-pmro-gold) bg-transparent"
         ></span>
         Filtro ativo
+      </span>
+      <span class="inline-flex items-center gap-1.5">
+        <span
+          class="h-3 w-3 rounded-full border-2 border-[#92400e] bg-[#f59e0b]"
+        ></span>
+        Localidade especial / sem município
       </span>
       <span class="ml-auto">Intensidade proporcional ao volume</span>
     </div>

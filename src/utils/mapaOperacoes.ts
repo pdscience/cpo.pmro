@@ -11,31 +11,42 @@ export interface DadosMunicipioMapa {
 export function agregarPorMunicipio(
   operacoes: Operacao[],
   resolverChave: (nome: string) => string | undefined,
+  chaveSemLocalizacao?: string,
 ): Record<string, DadosMunicipioMapa> {
   const porMunicipio: Record<string, DadosMunicipioMapa> = {};
 
+  const registrar = (chave: string, operacao: Operacao) => {
+    const atual = porMunicipio[chave] ?? {
+      chave,
+      count: 0,
+      efetivo: 0,
+      nomes: [],
+    };
+
+    atual.count++;
+    atual.efetivo += operacao.qtdeEfetivo ?? 0;
+    if (
+      operacao.nomeOperacaoApoio &&
+      !atual.nomes.includes(operacao.nomeOperacaoApoio)
+    ) {
+      atual.nomes.push(operacao.nomeOperacaoApoio);
+    }
+
+    porMunicipio[chave] = atual;
+  };
+
   for (const operacao of operacoes) {
+    let localizada = false;
+
     for (const nome of municipiosDaOperacao(operacao)) {
       const chave = resolverChave(nome);
       if (!chave) continue;
+      localizada = true;
+      registrar(chave, operacao);
+    }
 
-      const atual = porMunicipio[chave] ?? {
-        chave,
-        count: 0,
-        efetivo: 0,
-        nomes: [],
-      };
-
-      atual.count++;
-      atual.efetivo += operacao.qtdeEfetivo ?? 0;
-      if (
-        operacao.nomeOperacaoApoio &&
-        !atual.nomes.includes(operacao.nomeOperacaoApoio)
-      ) {
-        atual.nomes.push(operacao.nomeOperacaoApoio);
-      }
-
-      porMunicipio[chave] = atual;
+    if (!localizada && chaveSemLocalizacao) {
+      registrar(chaveSemLocalizacao, operacao);
     }
   }
 

@@ -11,7 +11,9 @@ import {
   filtrarOperacoes,
   formatarDataHora,
   municipiosDaOperacao,
+  municipiosDisponiveis,
 } from "@/utils/dashboard";
+import { CHAVE_NAO_INFORMADO } from "@/utils/coordenadas";
 
 function criarOperacao(overrides: Partial<Operacao> = {}): Operacao {
   return {
@@ -97,6 +99,55 @@ describe("dashboard", () => {
     expect(
       filtrarOperacoes(espigao, filtros({ municipio: "Espigão d'Oeste" })),
     ).toHaveLength(1);
+  });
+
+  it("separa municípios compostos por barra", () => {
+    expect(
+      municipiosDaOperacao({
+        municipio: "CABIXI / MACHADINHO D'OESTE / NOVA MAMORÉ",
+      }),
+    ).toEqual(["CABIXI", "MACHADINHO D'OESTE", "NOVA MAMORÉ"]);
+  });
+
+  it("filtra localidades especiais em municípios compostos por barra", () => {
+    const compostas = [
+      criarOperacao({ id: "it", municipio: "ITINERANTE / MACHADINHO D'OESTE" }),
+    ];
+
+    expect(
+      filtrarOperacoes(compostas, filtros({ municipio: "Itinerante" })).map(
+        (operacao) => operacao.id,
+      ),
+    ).toEqual(["it"]);
+    expect(
+      filtrarOperacoes(compostas, filtros({ municipio: "Machadinho d'Oeste" })).map(
+        (operacao) => operacao.id,
+      ),
+    ).toEqual(["it"]);
+  });
+
+  it("inclui Não informado na lista quando a planilha não informa o município", () => {
+    const lista = municipiosDisponiveis([
+      criarOperacao({ municipio: "" }),
+      criarOperacao({ id: "op-2", municipio: "Porto Velho" }),
+    ]);
+
+    expect(lista).toContain(CHAVE_NAO_INFORMADO);
+    expect(lista).toContain("Porto Velho");
+  });
+
+  it("filtra as operações sem município ao selecionar Não informado", () => {
+    const semMunicipio = [
+      criarOperacao({ id: "sem", municipio: "" }),
+      criarOperacao({ id: "com", municipio: "Porto Velho" }),
+    ];
+
+    const resultado = filtrarOperacoes(
+      semMunicipio,
+      filtros({ municipio: CHAVE_NAO_INFORMADO }),
+    );
+
+    expect(resultado.map((operacao) => operacao.id)).toEqual(["sem"]);
   });
 
   it("filtra por área", () => {

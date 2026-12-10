@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Operacao } from "@/types";
+import { CHAVE_NAO_INFORMADO } from "@/utils/coordenadas";
 import { agregarPorMunicipio, calcularIntensidade, calcularRaio, estiloContorno } from "@/utils/mapaOperacoes";
 
 function criarOperacao(overrides: Partial<Operacao> = {}): Operacao {
@@ -47,6 +48,32 @@ describe("mapaOperacoes", () => {
   it("ignora município sem coordenada", () => {
     const dados = agregarPorMunicipio([criarOperacao({ municipio: "Cidade Inexistente" })], resolver);
     expect(dados).toEqual({});
+  });
+
+  it("agrupa operações sem localização conhecida sob Não informado", () => {
+    const dados = agregarPorMunicipio(
+      [
+        criarOperacao({ id: "vazio", municipio: "" }),
+        criarOperacao({ id: "desconhecido", municipio: "Cidade Inexistente" }),
+        criarOperacao({ id: "conhecido", municipio: "Porto Velho" }),
+      ],
+      resolver,
+      CHAVE_NAO_INFORMADO,
+    );
+
+    expect(dados[CHAVE_NAO_INFORMADO]).toMatchObject({ count: 2, efetivo: 40 });
+    expect(dados["Porto Velho"]).toMatchObject({ count: 1, efetivo: 20 });
+  });
+
+  it("não usa Não informado quando ao menos um município foi resolvido", () => {
+    const dados = agregarPorMunicipio(
+      [criarOperacao({ municipio: "Porto Velho, Cidade Inexistente" })],
+      resolver,
+      CHAVE_NAO_INFORMADO,
+    );
+
+    expect(dados["Porto Velho"]).toMatchObject({ count: 1 });
+    expect(dados[CHAVE_NAO_INFORMADO]).toBeUndefined();
   });
 
   it("não repete o nome da operação no popup", () => {

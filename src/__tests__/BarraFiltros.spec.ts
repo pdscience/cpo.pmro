@@ -43,6 +43,17 @@ describe("BarraFiltros", () => {
     expect(wrapper.emitted("update:filtros")?.[0]?.[0]).toEqual({ ...FILTROS_VAZIOS, ano: 2026 });
   });
 
+  it("mantém visível o município filtrado fora da lista de opções", () => {
+    const wrapper = montar({
+      filtros: { ...base, municipio: "Espigão d'Oeste" },
+    });
+
+    const select = wrapper.find('[data-filtro="municipio"]')
+      .element as HTMLSelectElement;
+
+    expect(select.value).toBe("Espigão d'Oeste");
+  });
+
   it("mostra a contagem de resultados", () => {
     const wrapper = montar({ totalResultados: 7 });
     expect(wrapper.text()).toContain("7 resultados");

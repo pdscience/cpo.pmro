@@ -4,7 +4,10 @@ import type {
   ItemRanking,
   Operacao,
 } from "@/types";
-import { encontrarChaveMunicipio } from "@/utils/coordenadas";
+import {
+  CHAVE_NAO_INFORMADO,
+  encontrarChaveMunicipio,
+} from "@/utils/coordenadas";
 
 export const FILTROS_VAZIOS: FiltrosDashboard = {
   ano: null,
@@ -58,7 +61,7 @@ export function municipiosDaOperacao(
   operacao: Pick<Operacao, "municipio">,
 ): string[] {
   const nomes = (operacao.municipio ?? "")
-    .split(",")
+    .split(/[,/]/)
     .map((nome) => nome.trim())
     .filter(Boolean);
   return [...new Set(nomes)];
@@ -98,7 +101,16 @@ export function crpsDisponiveis(operacoes: Operacao[]): string[] {
 }
 
 export function municipiosDisponiveis(operacoes: Operacao[]): string[] {
-  return unicos(operacoes.flatMap((operacao) => municipiosDaOperacao(operacao)));
+  const nomes = operacoes.flatMap((operacao) => municipiosDaOperacao(operacao));
+  const temSemLocalizacao = operacoes.some((operacao) => {
+    const municipios = municipiosDaOperacao(operacao);
+    return !municipios.some((municipio) =>
+      Boolean(encontrarChaveMunicipio(municipio)),
+    );
+  });
+
+  if (temSemLocalizacao) nomes.push(CHAVE_NAO_INFORMADO);
+  return unicos(nomes);
 }
 
 export function areasDisponiveis(operacoes: Operacao[]): string[] {
@@ -129,17 +141,24 @@ export function filtrarOperacoes(
       return false;
     }
 
-    if (
-      municipioAlvo &&
-      !municipiosDaOperacao(operacao).some((municipio) => {
-        if (normalizarTexto(municipio) === municipioAlvo) return true;
-        const chave = encontrarChaveMunicipio(municipio);
-        return Boolean(
-          chaveMunicipioAlvo && chave && chave === chaveMunicipioAlvo,
-        );
-      })
-    ) {
-      return false;
+    if (municipioAlvo) {
+      const municipios = municipiosDaOperacao(operacao);
+
+      if (chaveMunicipioAlvo === CHAVE_NAO_INFORMADO) {
+        if (municipios.some((municipio) => encontrarChaveMunicipio(municipio))) {
+          return false;
+        }
+      } else if (
+        !municipios.some((municipio) => {
+          if (normalizarTexto(municipio) === municipioAlvo) return true;
+          const chave = encontrarChaveMunicipio(municipio);
+          return Boolean(
+            chaveMunicipioAlvo && chave && chave === chaveMunicipioAlvo,
+          );
+        })
+      ) {
+        return false;
+      }
     }
 
     if (areaAlvo && normalizarTexto(operacao.area) !== areaAlvo) {

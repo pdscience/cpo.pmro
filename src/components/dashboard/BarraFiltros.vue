@@ -116,6 +116,12 @@ const limpar = () => {
           @change="aoSelecionar('municipio', $event)"
         >
           <option value="">Todos</option>
+          <option
+            v-if="filtros.municipio && !municipios.includes(filtros.municipio)"
+            :value="filtros.municipio"
+          >
+            {{ filtros.municipio }}
+          </option>
           <option v-for="municipio in municipios" :key="municipio" :value="municipio">
             {{ municipio }}
           </option>

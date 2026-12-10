@@ -3,7 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
 import { nextTick } from "vue";
 import type { Operacao } from "@/types";
-import { coordenadasMunicipiosRO } from "@/utils/coordenadas";
+import {
+  CHAVE_NAO_INFORMADO,
+  coordenadasMunicipiosRO,
+  localidadesEspeciaisRO,
+} from "@/utils/coordenadas";
 import MapaOperacoes from "@/components/dashboard/MapaOperacoes.vue";
 
 const leaflet = vi.hoisted(() => ({
@@ -97,7 +101,13 @@ vi.mock("leaflet", () => {
 
 const nomeDaCoordenada = (coordenada: unknown) => {
   if (!Array.isArray(coordenada)) return undefined;
-  return Object.entries(coordenadasMunicipiosRO).find(
+  const entradas: Array<[string, [number, number]]> = [
+    ...Object.entries(coordenadasMunicipiosRO),
+    ...Object.entries(localidadesEspeciaisRO).map(
+      ([nome, localidade]) => [nome, localidade.coords] as [string, [number, number]],
+    ),
+  ];
+  return entradas.find(
     ([, valor]) =>
       valor[0] === coordenada[0] && valor[1] === coordenada[1],
   )?.[0];
@@ -294,6 +304,55 @@ describe("MapaOperacoes", () => {
     await flushPromises();
 
     expect(leaflet.circleArgs).toHaveLength(0);
+    wrapper.unmount();
+  });
+
+  it("mostra localidades especiais com marcador próprio", async () => {
+    const wrapper = mount(MapaOperacoes, {
+      props: {
+        operacoes: [criarOperacao({ municipio: "ITINERANTE" })],
+      },
+    });
+    await flushPromises();
+
+    const nomes = leaflet.circleArgs
+      .map(([coordenada]) => nomeDaCoordenada(coordenada))
+      .filter(Boolean);
+
+    expect(nomes).toContain("Itinerante");
+    expect(leaflet.popups.join("")).toContain("Localidade especial");
+    wrapper.unmount();
+  });
+
+  it("mostra operações sem município com o marcador Não informado", async () => {
+    const wrapper = mount(MapaOperacoes, {
+      props: { operacoes: [criarOperacao({ municipio: "" })] },
+    });
+    await flushPromises();
+
+    const nomes = leaflet.circleArgs
+      .map(([coordenada]) => nomeDaCoordenada(coordenada))
+      .filter(Boolean);
+
+    expect(nomes).toContain(CHAVE_NAO_INFORMADO);
+    expect(leaflet.popups.join("")).toContain("sem município informado");
+    wrapper.unmount();
+  });
+
+  it("emite o município ao clicar no botão do popup", async () => {
+    const wrapper = mount(MapaOperacoes, {
+      props: { operacoes: [criarOperacao()] },
+    });
+    await flushPromises();
+
+    const container = wrapper.find('[data-mapa]');
+    const botao = document.createElement("button");
+    botao.setAttribute("data-filtrar-municipio", "Porto Velho");
+    container.element.appendChild(botao);
+    botao.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await nextTick();
+
+    expect(wrapper.emitted("filtrar-municipio")?.[0]).toEqual(["Porto Velho"]);
     wrapper.unmount();
   });
 

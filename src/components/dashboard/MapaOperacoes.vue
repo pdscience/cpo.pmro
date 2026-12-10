@@ -210,8 +210,6 @@ const desenharLocalidades = () => {
   for (const [localidade, coords] of Object.entries(
     coordenadasMunicipiosRO,
   )) {
-    if (municipiosOficiais.has(localidade)) continue;
-
     const info = dadosPorMunicipio.value[localidade];
     const destaque = estaDestacado(localidade);
     if (!info && !destaque) continue;

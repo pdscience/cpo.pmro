@@ -279,12 +279,13 @@ describe("MapaOperacoes", () => {
     wrapper.unmount();
   });
 
-  it("mostra distritos com operações, mas não desenha as sedes como círculos", async () => {
+  it("mostra bolhas para sedes municipais e distritos com operações", async () => {
     const wrapper = mount(MapaOperacoes, {
       props: {
         operacoes: [
           criarOperacao({ id: "a", municipio: "Izidolândia" }),
           criarOperacao({ id: "b", municipio: "Porto Velho" }),
+          criarOperacao({ id: "c", municipio: "Vilhena" }),
         ],
       },
     });
@@ -295,7 +296,8 @@ describe("MapaOperacoes", () => {
       .filter(Boolean);
 
     expect(nomes).toContain("Izidolândia");
-    expect(nomes).not.toContain("Porto Velho");
+    expect(nomes).toContain("Porto Velho");
+    expect(nomes).toContain("Vilhena");
     wrapper.unmount();
   });
 

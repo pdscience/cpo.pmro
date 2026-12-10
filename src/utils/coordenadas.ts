@@ -1,7 +1,15 @@
+export const CHAVE_NAO_INFORMADO = "Não informado";
+
 const aliasMunicipios: Record<string, string> = {
   "Alvorado d'Oeste": "Alvorada d'Oeste",
   "Ministro Andreaza": "Ministro Andreazza",
   "Nova-Mutum Paraná": "Nova Mutum-Paraná",
+  "Governador Jorge Terixeira": "Governador Jorge Teixeira",
+  "Candeias dos Jamari": "Candeias do Jamari",
+  "Rolim de Moura do Guarporé": "Rolim de Moura do Guaporé",
+  "Palmares": "Palmares D'Oeste",
+  "Nova Mutum": "Nova Mutum-Paraná",
+  "Mutum-Paraná": "Nova Mutum-Paraná",
 };
 
 const normalizar = (s: string) =>
@@ -14,16 +22,19 @@ const normalizar = (s: string) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-export function encontrarChaveMunicipio(nome: string): string | undefined {
-  const n = nome.trim();
-  const chaves = Object.keys(coordenadasMunicipiosRO);
-  return chaves.find(k => k === n)
-    || chaves.find(k => normalizar(k) === normalizar(n))
-    || chaves.find(k => {
-      const alias = aliasMunicipios[n];
-      return alias ? (k === alias || normalizar(k) === normalizar(alias)) : false;
-    });
+export interface LocalidadeEspecial {
+  coords: [number, number];
+  tipo: "localidade" | "nao-informado";
 }
+
+export const localidadesEspeciaisRO: Record<string, LocalidadeEspecial> = {
+  Itinerante: { coords: [-9.8, -62.9], tipo: "localidade" },
+  "Vale do Guaporé": { coords: [-12.1, -63.4], tipo: "localidade" },
+  "Parna Mapinguari": { coords: [-9.15, -64.4], tipo: "localidade" },
+  "Flona Bom Futuro": { coords: [-9.5, -63.5], tipo: "localidade" },
+  "Fronteira Central (BR-429)": { coords: [-11.8, -63.1], tipo: "localidade" },
+  [CHAVE_NAO_INFORMADO]: { coords: [-11.2, -62.7], tipo: "nao-informado" },
+};
 
 export const coordenadasMunicipiosRO: Record<string, [number, number]> = {
   "Porto Velho": [-8.760772, -63.899902],
@@ -153,3 +164,43 @@ export const coordenadasMunicipiosRO: Record<string, [number, number]> = {
   "Planalto São Luiz": [-13.374422, -60.415552],
   "Rolim de Moura do Guaporé (Porto Rolim)": [-13.080952, -62.276463],
 };
+
+const chavesConhecidas = [
+  ...Object.keys(coordenadasMunicipiosRO),
+  ...Object.keys(localidadesEspeciaisRO),
+];
+
+const chavesExatas = new Set(chavesConhecidas);
+const chavePorNormalizado = new Map(
+  chavesConhecidas.map((chave) => [normalizar(chave), chave]),
+);
+const aliasPorNormalizado = new Map(
+  Object.entries(aliasMunicipios).map(([apelido, alvo]) => [
+    normalizar(apelido),
+    alvo,
+  ]),
+);
+
+export function encontrarChaveMunicipio(nome: string): string | undefined {
+  const original = String(nome ?? "").trim();
+  if (!original) return undefined;
+  if (chavesExatas.has(original)) return original;
+
+  const normalizado = normalizar(original);
+  const direto = chavePorNormalizado.get(normalizado);
+  if (direto) return direto;
+
+  const alias = aliasPorNormalizado.get(normalizado);
+  if (alias) return alias;
+
+  const semParenteses = original.replace(/\s*\([^)]*\)\s*/g, " ").trim();
+  if (semParenteses !== original) {
+    const normalizadoSemParenteses = normalizar(semParenteses);
+    return (
+      chavePorNormalizado.get(normalizadoSemParenteses) ??
+      aliasPorNormalizado.get(normalizadoSemParenteses)
+    );
+  }
+
+  return undefined;
+}

@@ -13,6 +13,7 @@ import { googleSheetsService } from "@/services/googleSheets";
 
 const STORAGE_KEY = "cpo_operacoes";
 const AUDITORIA_KEY = "cpo_auditoria";
+const UPDATED_KEY = "cpo_ultima_atualizacao";
 
 export const useOperacaoStore = defineStore("operacao", () => {
   const operacoes = ref<Operacao[]>([]);
@@ -21,6 +22,19 @@ export const useOperacaoStore = defineStore("operacao", () => {
   const loading = ref(false);
   const erro = ref<string | null>(null);
   const modoOffline = ref(false);
+  const ultimaAtualizacao = ref<string | null>(
+    typeof localStorage !== "undefined" ? localStorage.getItem(UPDATED_KEY) : null,
+  );
+
+  function marcarAtualizacao(data: Date = new Date()) {
+    const iso = data.toISOString();
+    ultimaAtualizacao.value = iso;
+    try {
+      localStorage.setItem(UPDATED_KEY, iso);
+    } catch (e) {
+      console.error("Erro ao salvar a data de atualização:", e);
+    }
+  }
 
   const operacoesReais = computed(() => operacoes.value);
 
@@ -567,6 +581,7 @@ export const useOperacaoStore = defineStore("operacao", () => {
     loading,
     erro,
     modoOffline,
+    ultimaAtualizacao,
     organizacoesPoliciais,
     municipios,
     empregosPoliciciamento,
@@ -588,5 +603,6 @@ export const useOperacaoStore = defineStore("operacao", () => {
     temPermissao,
     importarDados,
     limparDados,
+    marcarAtualizacao,
   };
 });

@@ -16,10 +16,10 @@
   "dependencies": {
     "@types/leaflet": "^1.9.21",
     "jspdf": "^4.2.1",
-    "jspdf-autotable": "^5.1.1",
+    "jspdf-autotable": "^5.0.9",
     "leaflet": "^1.9.4",
     "pinia": "^3.0.4",
-    "vue": "beta",
+    "vue": "^3.5.0",
     "vue-router": "^5.0.3"
   },
   "devDependencies": {
@@ -36,7 +36,7 @@
     "oxfmt": "^0.35.0",
     "tailwindcss": "^4.2.1",
     "typescript": "~5.9.3",
-    "vite": "beta",
+    "vite": "^6.0.4",
     "vite-plugin-vue-devtools": "^8.0.6",
     "vitest": "^4.0.18",
     "vue-tsc": "^3.2.5"
@@ -45,18 +45,18 @@
     "node": "^20.19.0 || >=22.12.0"
   },
   "overrides": {
-    "vue": "beta",
-    "@vue/compiler-core": "beta",
-    "@vue/compiler-dom": "beta",
-    "@vue/compiler-sfc": "beta",
-    "@vue/compiler-ssr": "beta",
-    "@vue/compiler-vapor": "beta",
-    "@vue/reactivity": "beta",
-    "@vue/runtime-core": "beta",
-    "@vue/runtime-dom": "beta",
-    "@vue/runtime-vapor": "beta",
-    "@vue/server-renderer": "beta",
-    "@vue/shared": "beta",
-    "@vue/compat": "beta"
+    "vue": "^3.5.0",
+    "@vue/compiler-core": "^3.5.0",
+    "@vue/compiler-dom": "^3.5.0",
+    "@vue/compiler-sfc": "^3.5.0",
+    "@vue/compiler-ssr": "^3.5.0",
+    "@vue/compiler-vapor": "^3.5.0",
+    "@vue/reactivity": "^3.5.0",
+    "@vue/runtime-core": "^3.5.0",
+    "@vue/runtime-dom": "^3.5.0",
+    "@vue/runtime-vapor": "^3.5.0",
+    "@vue/server-renderer": "^3.5.0",
+    "@vue/shared": "^3.5.0",
+    "@vue/compat": "^3.5.0"
   }
 }

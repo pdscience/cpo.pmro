@@ -184,7 +184,7 @@ const desenharContornos = () => {
   }).addTo(map);
 };
 
-const desenharMarcadores = () => {
+const desenharLocalidades = () => {
   if (!map) return;
 
   for (const camada of camadas) {
@@ -192,35 +192,29 @@ const desenharMarcadores = () => {
   }
   camadas = [];
 
-  const dados = dadosPorMunicipio.value;
-  const filtrado = normalizarTexto(props.municipioFiltrado);
-  const chaveFiltrada = props.municipioFiltrado
-    ? encontrarChaveMunicipio(props.municipioFiltrado)
-    : undefined;
-
-  for (const [municipio, coords] of Object.entries(
+  for (const [localidade, coords] of Object.entries(
     coordenadasMunicipiosRO,
   )) {
-    const info = dados[municipio];
-    const temDados = Boolean(info);
-    const destaque =
-      Boolean(filtrado) &&
-      (normalizarTexto(municipio) === filtrado ||
-        (chaveFiltrada !== undefined && chaveFiltrada === municipio));
+    if (municipiosOficiais.has(localidade)) continue;
 
-    const raioBase = temDados ? calcularRaio(info!.count) : 5;
-    const raio = destaque ? Math.max(raioBase, 9) : raioBase;
+    const info = dadosPorMunicipio.value[localidade];
+    const destaque = estaDestacado(localidade);
+    if (!info && !destaque) continue;
 
+    const raioBase = info ? calcularRaio(info.count) : 7;
     const camada = L.circleMarker(coords, {
-      radius: raio,
-      fillColor: temDados ? "#1e3a5f" : "#9ca3af",
-      color: destaque ? "var(--color-pmro-gold, #d4a017)" : "#ffffff",
+      radius: destaque ? Math.max(raioBase, 9) : raioBase,
+      fillColor: "#1e3a5f",
+      color: destaque ? "#d4a017" : "#ffffff",
       weight: destaque ? 3 : 2,
       opacity: 1,
-      fillOpacity: temDados ? 0.85 : 0.4,
+      fillOpacity: 0.85,
     })
       .addTo(map!)
-      .bindPopup(montarPopup(municipio));
+      .bindPopup(montarPopup(localidade))
+      .bindTooltip(montarTooltip(localidade, info?.count ?? 0), {
+        direction: "top",
+      });
 
     camadas.push(camada);
   }
@@ -249,7 +243,7 @@ const criarMapa = () => {
 
   camadaTiles.on("load", redimensionar);
 
-  desenharMarcadores();
+  desenharLocalidades();
   desenharContornos();
 };
 
@@ -280,19 +274,22 @@ const recentrar = () => {
 const ajustar = () => {
   if (!map) return;
 
-  const dados = dadosPorMunicipio.value;
-  const pontos = Object.entries(coordenadasMunicipiosRO)
-    .filter(([municipio]) => Boolean(dados[municipio]))
-    .map(([, coords]) => coords);
+  const limites = L.latLngBounds([]);
 
-  const alvo = pontos.length
-    ? pontos
-    : Object.values(coordenadasMunicipiosRO);
+  for (const [chave, camada] of camadasContorno) {
+    const info = dadosPorMunicipio.value[chave];
+    if ((info && info.count > 0) || estaDestacado(chave)) {
+      limites.extend(camada.getBounds());
+    }
+  }
 
-  const limites = L.latLngBounds(
-    alvo.map(([lat, lng]) => L.latLng(lat, lng)),
-  );
-  map.fitBounds(limites, { padding: [28, 28] });
+  for (const camada of camadas) {
+    limites.extend(camada.getLatLng());
+  }
+
+  const alvo = limites.isValid() ? limites : camadaContornos?.getBounds();
+
+  if (alvo) map.fitBounds(alvo, { padding: [28, 28] });
 };
 
 const aoClicarMapa = (evento: MouseEvent) => {
@@ -339,7 +336,7 @@ onBeforeUnmount(() => {
 watch(
   () => props.operacoes,
   () => {
-    desenharMarcadores();
+    desenharLocalidades();
     desenharContornos();
   },
   { deep: true },
@@ -348,7 +345,7 @@ watch(
 watch(
   () => props.municipioFiltrado,
   () => {
-    desenharMarcadores();
+    desenharLocalidades();
     desenharContornos();
   },
 );
@@ -435,20 +432,20 @@ watch(
       class="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-(--color-border-subtle) bg-(--color-surface) px-4 py-2.5 text-[11px] text-(--color-text-muted)"
     >
       <span class="inline-flex items-center gap-1.5">
-        <span class="h-2.5 w-2.5 rounded-full bg-[#9ca3af]"></span>
+        <span class="h-3 w-3 rounded-sm border border-white bg-[#cbd5e1]"></span>
         Sem operações
       </span>
       <span class="inline-flex items-center gap-1.5">
-        <span class="h-3 w-3 rounded-full bg-[#1e3a5f]"></span>
+        <span class="h-3 w-3 rounded-sm bg-[#1e3a5f]"></span>
         Com operações
       </span>
       <span class="inline-flex items-center gap-1.5">
         <span
-          class="h-3 w-3 rounded-full border-2 border-(--color-pmro-gold) bg-transparent"
+          class="h-3 w-3 rounded-sm border-2 border-(--color-pmro-gold) bg-transparent"
         ></span>
         Filtro ativo
       </span>
-      <span class="ml-auto">Tamanho do círculo proporcional ao volume</span>
+      <span class="ml-auto">Intensidade proporcional ao volume</span>
     </div>
   </div>
 </template>

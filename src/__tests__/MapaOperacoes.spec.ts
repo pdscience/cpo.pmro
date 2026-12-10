@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
 import { nextTick } from "vue";
 import type { Operacao } from "@/types";
+import { coordenadasMunicipiosRO } from "@/utils/coordenadas";
 import MapaOperacoes from "@/components/dashboard/MapaOperacoes.vue";
 
 const leaflet = vi.hoisted(() => ({
@@ -93,6 +94,14 @@ vi.mock("leaflet", () => {
   };
   return { default: L, ...L };
 });
+
+const nomeDaCoordenada = (coordenada: unknown) => {
+  if (!Array.isArray(coordenada)) return undefined;
+  return Object.entries(coordenadasMunicipiosRO).find(
+    ([, valor]) =>
+      valor[0] === coordenada[0] && valor[1] === coordenada[1],
+  )?.[0];
+};
 
 function criarOperacao(overrides: Partial<Operacao> = {}): Operacao {
   return {
@@ -243,6 +252,55 @@ describe("MapaOperacoes", () => {
 
     expect(leaflet.geoJsonDados?.features).toHaveLength(52);
     expect(leaflet.popups.length).toBeGreaterThan(0);
+    wrapper.unmount();
+  });
+
+  it("mostra distritos com operações, mas não desenha as sedes como círculos", async () => {
+    const wrapper = mount(MapaOperacoes, {
+      props: {
+        operacoes: [
+          criarOperacao({ id: "a", municipio: "Izidolândia" }),
+          criarOperacao({ id: "b", municipio: "Porto Velho" }),
+        ],
+      },
+    });
+    await flushPromises();
+
+    const nomes = leaflet.circleArgs
+      .map(([coordenada]) => nomeDaCoordenada(coordenada))
+      .filter(Boolean);
+
+    expect(nomes).toContain("Izidolândia");
+    expect(nomes).not.toContain("Porto Velho");
+    wrapper.unmount();
+  });
+
+  it("não desenha círculos quando não há operações", async () => {
+    const wrapper = mount(MapaOperacoes, { props: { operacoes: [] } });
+    await flushPromises();
+
+    expect(leaflet.circleArgs).toHaveLength(0);
+    wrapper.unmount();
+  });
+
+  it("ajusta o zoom pelos contornos com operações", async () => {
+    const wrapper = mount(MapaOperacoes, {
+      props: {
+        operacoes: [criarOperacao({ municipio: "Porto Velho" })],
+      },
+    });
+    await flushPromises();
+
+    await wrapper.find('[data-acao="ajustar"]').trigger("click");
+    expect(leaflet.fitBounds).toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it("explica a intensidade do preenchimento na legenda", async () => {
+    const wrapper = mount(MapaOperacoes, { props: { operacoes: [] } });
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Intensidade proporcional ao volume");
     wrapper.unmount();
   });
 

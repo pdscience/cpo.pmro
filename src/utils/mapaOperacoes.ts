@@ -54,7 +54,7 @@ export function agregarPorMunicipio(
 }
 
 export function calcularRaio(count: number): number {
-  return count > 0 ? Math.min(6 + count * 2, 20) : 5;
+  return count > 0 ? Math.min(4 + count, 14) : 4;
 }
 
 export interface EstiloContorno {

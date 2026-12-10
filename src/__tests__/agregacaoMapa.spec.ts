@@ -85,9 +85,9 @@ describe("mapaOperacoes", () => {
   });
 
   it("calcula o raio com padrão e limite", () => {
-    expect(calcularRaio(0)).toBe(5);
-    expect(calcularRaio(3)).toBe(12);
-    expect(calcularRaio(50)).toBe(20);
+    expect(calcularRaio(0)).toBe(4);
+    expect(calcularRaio(3)).toBe(7);
+    expect(calcularRaio(50)).toBe(14);
   });
 });
 

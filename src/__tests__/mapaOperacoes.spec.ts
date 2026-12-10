@@ -54,7 +54,7 @@ describe("mapaOperacoes", () => {
       [criarOperacao(), criarOperacao({ id: "op-2" })],
       resolver,
     );
-    expect(dados["Porto Velho"].nomes).toEqual(["Operação Centro"]);
+    expect(dados["Porto Velho"]!.nomes).toEqual(["Operação Centro"]);
   });
 
   it("calcula o raio com padrão e limite", () => {

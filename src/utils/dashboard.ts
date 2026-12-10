@@ -50,7 +50,7 @@ export function normalizarTexto(texto: string | null | undefined): string {
 }
 
 export function escaparHtml(texto: string | null | undefined): string {
-  return String(texto ?? "").replace(/[&<>"']/g, (caractere) => ESCAPES_HTML[caractere]);
+  return String(texto ?? "").replace(/[&<>"']/g, (caractere) => ESCAPES_HTML[caractere] ?? caractere);
 }
 
 export function municipiosDaOperacao(
@@ -218,11 +218,11 @@ export function agruparPorMes(
   for (const operacao of operacoes) {
     const mes = Number((operacao.diaInicio ?? "").split("-")[1]);
     if (Number.isInteger(mes) && mes >= 1 && mes <= 12) {
-      contagem[mes - 1]++;
+      contagem[mes - 1] = (contagem[mes - 1] ?? 0) + 1;
     }
   }
 
-  return MESES.map((mes, indice) => ({ mes, total: contagem[indice] }));
+  return MESES.map((mes, indice) => ({ mes, total: contagem[indice] ?? 0 }));
 }
 
 export function agruparPorChave(

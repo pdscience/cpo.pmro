@@ -116,14 +116,16 @@ describe("MapaOperacoes", () => {
     wrapper.unmount();
   });
 
-  it("usa tiles escuros sem exigir chave de API quando o tema é escuro", async () => {
+  it("usa sempre tiles claros, mesmo no tema escuro", async () => {
     document.documentElement.setAttribute("data-theme", "dark");
     const wrapper = mount(MapaOperacoes, { props: { operacoes: [] } });
     await flushPromises();
+
     const url = leaflet.tileUrls[leaflet.tileUrls.length - 1] ?? "";
-    expect(url).toContain("World_Dark_Gray_Base");
-    expect(url).toContain("arcgisonline.com");
+    expect(url).toContain("tile.openstreetmap.org");
     expect(url).not.toContain("cartocdn");
+    expect(url).not.toContain("arcgisonline");
+    expect(leaflet.setUrl).not.toHaveBeenCalled();
     wrapper.unmount();
   });
 

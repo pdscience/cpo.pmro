@@ -1,15 +1,9 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from "vue";
+import { ref, computed, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useOperacaoStore } from "@/stores/operacao";
-import L from "leaflet";
-import "leaflet/dist/leaflet.css";
-import iconUrl from "leaflet/dist/images/marker-icon.png";
-import iconRetinaUrl from "leaflet/dist/images/marker-icon-2x.png";
-import shadowUrl from "leaflet/dist/images/marker-shadow.png";
 
-delete (L.Icon.Default.prototype as any)._getIconUrl;
-import { coordenadasMunicipiosRO, encontrarChaveMunicipio } from "@/utils/coordenadas";
+import MapaOperacoes from "@/components/dashboard/MapaOperacoes.vue";
 
 const router = useRouter();
 const store = useOperacaoStore();
@@ -101,9 +95,7 @@ const municipiosUnicos = computed(() => {
   const municipiosDasOperacoes = [
     ...new Set(store.operacoesReais.map((op) => op.municipio).filter((m) => m)),
   ];
-  const municipiosDasCoordenadas = Object.keys(coordenadasMunicipiosRO);
-  const todosMunicipios = [...new Set([...municipiosDasOperacoes, ...municipiosDasCoordenadas])];
-  return todosMunicipios.sort((a, b) => a.localeCompare(b, "pt-BR"));
+  return municipiosDasOperacoes.sort((a, b) => a.localeCompare(b, "pt-BR"));
 });
 
 const orgaosUnicos = computed(() => {
@@ -201,167 +193,6 @@ const calcularIndicadores = (op: (typeof store.operacoes)[0]) => {
     valorPorPessoaPorDia: op.recursoFinanceiroEmpregado / (efetivo * dias),
   };
 };
-const mapOpContainer = ref<HTMLElement | null>(null);
-let mapOp: L.Map | null = null;
-
-const resumoPorMunicipio = computed(() => {
-  const mapa: Record<
-    string,
-    {
-      totalOperacoes: number;
-      totalEfetivo: number;
-      totalViaturas: number;
-      totalRecurso: number;
-      operacoes: string[];
-      tipos: string[];
-      orgaos: string[];
-    }
-  > = {};
-
-  // Coletar todos os municípios únicos dos dados para debug
-  const municipiosSemCoordenadas = new Set<string>();
-
-  const processarOp = (op: (typeof store.operacoes)[0]) => {
-    const municipios = (op.municipio ?? "")
-      .split(",")
-      .map((m) => m.trim())
-      .filter(Boolean);
-    if (municipios.length === 0) return;
-    for (const nome of municipios) {
-      const key = encontrarChaveMunicipio(nome);
-      if (!key) {
-        municipiosSemCoordenadas.add(nome);
-        continue;
-      }
-      if (!mapa[key])
-        mapa[key] = {
-          totalOperacoes: 0,
-          totalEfetivo: 0,
-          totalViaturas: 0,
-          totalRecurso: 0,
-          operacoes: [],
-          tipos: [],
-          orgaos: [],
-        };
-      mapa[key].totalOperacoes++;
-      mapa[key].totalEfetivo += op.qtdeEfetivo || 0;
-      mapa[key].totalViaturas += op.qtdeViaturas || 0;
-      mapa[key].totalRecurso += op.recursoFinanceiroEmpregado || 0;
-      if (op.nomeOperacaoApoio && !mapa[key].operacoes.includes(op.nomeOperacaoApoio))
-        mapa[key].operacoes.push(op.nomeOperacaoApoio);
-      if (op.empregoPoliciciamento && !mapa[key].tipos.includes(op.empregoPoliciciamento))
-        mapa[key].tipos.push(op.empregoPoliciciamento);
-      if (op.orgaoDemandante && !mapa[key].orgaos.includes(op.orgaoDemandante))
-        mapa[key].orgaos.push(op.orgaoDemandante);
-    }
-  };
-
-  operacoesFiltradas.value.forEach(processarOp);
-
-  // Log dos municípios sem coordenadas (apenas em desenvolvimento)
-  if (municipiosSemCoordenadas.size > 0) {
-    console.warn("Municípios sem coordenadas no mapa:", Array.from(municipiosSemCoordenadas));
-  }
-
-  return mapa;
-});
-
-const formatCurrencyMap = (v: number) =>
-  new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v);
-
-const initMapOp = () => {
-  if (!mapOpContainer.value) {
-    setTimeout(initMapOp, 200);
-    return;
-  }
-  if (mapOp) {
-    mapOp.remove();
-    mapOp = null;
-  }
-
-  mapOp = L.map(mapOpContainer.value).setView([-11.0, -62.5], 7);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    attribution: "&copy; OpenStreetMap contributors",
-  }).addTo(mapOp);
-
-  setTimeout(renderMunicipios, 300);
-};
-
-const renderMunicipios = () => {
-  if (!mapOp) return;
-  const toRemove: L.Layer[] = [];
-  mapOp.eachLayer((l) => {
-    if (l instanceof L.CircleMarker) toRemove.push(l);
-  });
-  toRemove.forEach((l) => mapOp?.removeLayer(l));
-
-  Object.entries(coordenadasMunicipiosRO).forEach(([municipio, coords]) => {
-    const dados = resumoPorMunicipio.value[municipio];
-    const temDados = !!dados;
-    const radius = temDados ? Math.min(6 + dados.totalOperacoes * 2, 20) : 5;
-
-    const popup = temDados
-      ? `<div style="min-width:180px">
-          <b style="font-size:14px">${municipio}</b><br>
-          <hr style="margin:4px 0">
-          <b>Operações:</b> ${dados.totalOperacoes}<br>
-          <b>Efetivo total:</b> ${dados.totalEfetivo}<br>
-          <b>Viaturas total:</b> ${dados.totalViaturas}<br>
-          <b>Recurso empregado:</b> ${formatCurrencyMap(dados.totalRecurso)}<br>
-          ${dados.tipos.length ? `<b>Tipos:</b> ${dados.tipos.slice(0, 3).join(", ")}<br>` : ""}
-          ${dados.orgaos.length ? `<b>Órgãos:</b> ${dados.orgaos.slice(0, 3).join(", ")}<br>` : ""}
-          ${dados.operacoes.length ? `<b>Operações:</b> ${dados.operacoes.slice(0, 3).join(", ")}` : ""}
-        </div>`
-      : `<b>${municipio}</b><br><small>Nenhuma operação registrada</small>`;
-
-    L.circleMarker(coords, {
-      radius,
-      fillColor: temDados ? "#1e3a5f" : "#9ca3af",
-      color: "#ffffff",
-      weight: 2,
-      opacity: 1,
-      fillOpacity: temDados ? 0.85 : 0.4,
-    })
-      .addTo(mapOp!)
-      .bindPopup(popup);
-  });
-};
-
-onMounted(() => {
-  const interval = setInterval(() => {
-    if (mapOpContainer.value) {
-      initMapOp();
-      clearInterval(interval);
-    }
-  }, 100);
-  setTimeout(() => clearInterval(interval), 5000);
-});
-
-watch(
-  () => store.operacoesReais,
-  () => {
-    if (mapOp) renderMunicipios();
-  },
-  { deep: true, immediate: true },
-);
-
-watch(
-  [
-    busca,
-    filtroStatus,
-    filtroMunicipio,
-    filtroOrganizacao,
-    filtroOrgao,
-    filtroCRP,
-    filtroArea,
-    filtroPoliciamento,
-    filtroTipoRecurso,
-  ],
-  () => {
-    if (mapOp) renderMunicipios();
-  },
-  { immediate: true },
-);
 </script>
 
 <template>
@@ -463,15 +294,11 @@ watch(
     </div>
 
     <div class="card p-4">
-<h2 class="text-lg font-semibold text-(--color-text-primary) mb-1">
-        Mapa de Operações por Município — Rondônia
-      </h2>
-
-      <p class="text-xs text-(--color-text-muted) mb-3">
-        Pontos azuis = municípios com operações (tamanho proporcional à quantidade). Pontos cinzas =
-        sem operações. Clique para ver resumo.
-      </p>
-      <div ref="mapOpContainer" class="w-full rounded-lg" style="height: 480px"></div>
+      <MapaOperacoes
+        :operacoes="operacoesFiltradas"
+        :municipio-filtrado="filtroMunicipio"
+        @filtrar-municipio="filtroMunicipio = $event"
+      />
     </div>
 
     <div class="card overflow-hidden">

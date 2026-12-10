@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Operacao } from "@/types";
-import { agregarPorMunicipio, calcularRaio } from "@/utils/mapaOperacoes";
+import { agregarPorMunicipio, calcularIntensidade, calcularRaio, estiloContorno } from "@/utils/mapaOperacoes";
 
 function criarOperacao(overrides: Partial<Operacao> = {}): Operacao {
   return {
@@ -61,5 +61,38 @@ describe("mapaOperacoes", () => {
     expect(calcularRaio(0)).toBe(5);
     expect(calcularRaio(3)).toBe(12);
     expect(calcularRaio(50)).toBe(20);
+  });
+});
+
+describe("estilo dos contornos municipais", () => {
+  it("calcula intensidade entre 10% e 35%", () => {
+    expect(calcularIntensidade(0, 10)).toBe(0);
+    expect(calcularIntensidade(10, 10)).toBe(0.35);
+    expect(calcularIntensidade(5, 10)).toBe(0.23);
+  });
+
+  it("protege contra contagens inválidas", () => {
+    expect(calcularIntensidade(Number.NaN, 10)).toBe(0);
+    expect(calcularIntensidade(5, 0)).toBe(0.35);
+    expect(calcularIntensidade(5, Number.POSITIVE_INFINITY)).toBe(0.35);
+  });
+
+  it("distingue sem operações, com operações e filtro ativo", () => {
+    expect(estiloContorno(0, 10, false)).toEqual({
+      fillColor: "#cbd5e1",
+      fillOpacity: 0.35,
+      color: "#ffffff",
+      weight: 1,
+    });
+    expect(estiloContorno(10, 10, false)).toMatchObject({
+      fillColor: "#1e3a5f",
+      fillOpacity: 0.35,
+      color: "#ffffff",
+    });
+    expect(estiloContorno(10, 10, true)).toMatchObject({
+      fillColor: "#d4a017",
+      color: "#d4a017",
+      weight: 3,
+    });
   });
 });

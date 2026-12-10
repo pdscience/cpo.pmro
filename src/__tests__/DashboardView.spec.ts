@@ -68,7 +68,7 @@ afterEach(() => {
 });
 
 describe("DashboardView", () => {
-  it("mostra KPIs do ano corrente e passa o recorte para o mapa", () => {
+  it("mostra KPIs de todos os anos por padrão e passa o recorte para o mapa", () => {
     const pinia = createPinia();
     const store = useOperacaoStore(pinia);
     store.operacoes = [
@@ -79,9 +79,9 @@ describe("DashboardView", () => {
     const wrapper = mount(DashboardView, { global: { plugins: [pinia] } });
 
     expect(wrapper.text()).toContain(`Dashboard Estratégico`);
-    expect(wrapper.text()).toContain(String(ANO));
-    expect(wrapper.text()).toContain("80%");
-    expect(wrapper.find('[data-test="mapa"]').text()).toBe("1");
+    expect(wrapper.text()).toContain("Todos os anos");
+    expect(wrapper.text()).toContain("65%");
+    expect(wrapper.find('[data-test="mapa"]').text()).toBe("2");
   });
 
   it("não transforma o município ausente em filtro clicável", () => {

@@ -24,11 +24,12 @@ onMounted(async () => {
       const operacoesRaw = (await apiService.listarOperacoes()) as Array<Record<string, unknown>>;
       if (Array.isArray(operacoesRaw) && operacoesRaw.length > 0) {
         store.limparDados();
-        const operacoes = operacoesRaw.map((op) => ({
+        const mapeadas: Array<Record<string, unknown>> = operacoesRaw.map((op) => ({
           ...op,
           origem: op.origem || "operacao",
         }));
-        store.importarDados(JSON.stringify(operacoes));
+        // O importarDados já filtra por ano >= 2025 internamente
+        store.importarDados(JSON.stringify(mapeadas));
         store.marcarAtualizacao();
       }
     } catch (e) {

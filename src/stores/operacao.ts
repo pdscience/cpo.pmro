@@ -14,10 +14,15 @@ import { googleSheetsService } from "@/services/googleSheets";
 const STORAGE_KEY = "cpo_operacoes";
 const AUDITORIA_KEY = "cpo_auditoria";
 const UPDATED_KEY = "cpo_ultima_atualizacao";
+const USUARIO_KEY = "cpo_usuario_atual";
 
 export const useOperacaoStore = defineStore("operacao", () => {
   const operacoes = ref<Operacao[]>([]);
-  const usuarioAtual = ref<Usuario | null>(null);
+  const usuarioAtual = ref<Usuario | null>(
+    typeof localStorage !== "undefined"
+      ? (JSON.parse(localStorage.getItem(USUARIO_KEY) || "null") as Usuario | null)
+      : null,
+  );
   const auditoria = ref<Auditoria[]>([]);
   const loading = ref(false);
   const erro = ref<string | null>(null);
@@ -38,6 +43,29 @@ export const useOperacaoStore = defineStore("operacao", () => {
 
   const operacoesReais = computed(() => operacoes.value);
 
+  // Ano mínimo para exibição de dados (sistema operacional a partir de 2025)
+  const ANO_MINIMO = 2025;
+
+  // Extrai o ano de uma data em qualquer formato (YYYY-MM-DD, DD/MM/YYYY, ISO, etc.)
+  function extrairAno(dataStr: string): number | null {
+    if (!dataStr) return null;
+    const s = String(dataStr);
+
+    // Formato ISO: 2025-03-10T... ou 2025-03-10
+    const mIso = s.match(/^(\d{4})-\d{2}-\d{2}/);
+    if (mIso) return Number(mIso[1]);
+
+    // Formato brasileiro: DD/MM/YYYY ou DD-MM-YYYY
+    const mBr = s.match(/^\d{2}[\/\-]\d{2}[\/\-](\d{4})/);
+    if (mBr) return Number(mBr[1]);
+
+    // Fallback: tenta pegar 4 dígitos no início
+    const mStart = s.match(/^(\d{4})/);
+    if (mStart) return Number(mStart[1]);
+
+    return null;
+  }
+
   // Carregar dados do LocalStorage ao iniciar
   function carregarDados() {
     try {
@@ -45,7 +73,10 @@ export const useOperacaoStore = defineStore("operacao", () => {
       if (dados) {
         const parsed = JSON.parse(dados);
         if (Array.isArray(parsed)) {
-          operacoes.value = parsed;
+          operacoes.value = parsed.filter((op) => {
+            const ano = extrairAno(op.diaInicio ?? "");
+            return ano !== null && ano >= ANO_MINIMO;
+          });
         } else {
           console.warn("Dados no localStorage não são um array válido, iniciando vazio");
         }
@@ -55,7 +86,10 @@ export const useOperacaoStore = defineStore("operacao", () => {
       if (dadosAuditoria) {
         const parsedAuditoria = JSON.parse(dadosAuditoria);
         if (Array.isArray(parsedAuditoria)) {
-          auditoria.value = parsedAuditoria;
+          auditoria.value = parsedAuditoria.filter((aud) => {
+            const ano = extrairAno(aud.timestamp ?? "");
+            return ano !== null && ano >= ANO_MINIMO;
+          });
         }
       }
     } catch (e) {
@@ -354,6 +388,10 @@ export const useOperacaoStore = defineStore("operacao", () => {
       createdAt: new Date().toISOString(),
     };
 
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(USUARIO_KEY, JSON.stringify(usuarioAtual.value));
+    }
+
     return { sucesso: true };
   }
 
@@ -367,10 +405,17 @@ export const useOperacaoStore = defineStore("operacao", () => {
       ativo: true,
       createdAt: new Date().toISOString(),
     };
+
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(USUARIO_KEY, JSON.stringify(usuarioAtual.value));
+    }
   }
 
   function logout() {
     usuarioAtual.value = null;
+    if (typeof localStorage !== "undefined") {
+      localStorage.removeItem(USUARIO_KEY);
+    }
   }
 
   function getNomePorPerfil(perfil: string): string {
@@ -430,8 +475,13 @@ export const useOperacaoStore = defineStore("operacao", () => {
         try {
           const operacao = converterParaOperacao(item);
           if (operacao) {
-            operacoes.value.push(operacao);
-            sucesso++;
+            const ano = extrairAno(operacao.diaInicio ?? "");
+            if (ano !== null && ano >= ANO_MINIMO) {
+              operacoes.value.push(operacao);
+              sucesso++;
+            } else {
+              // Operação antes de 2025: ignorada
+            }
           } else {
             erros++;
           }

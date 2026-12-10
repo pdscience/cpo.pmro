@@ -3,6 +3,9 @@ import { ref, computed, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useOperacaoStore } from "@/stores/operacao";
 
+import { encontrarChaveMunicipio } from "@/utils/coordenadas";
+import { normalizarTexto } from "@/utils/dashboard";
+
 import MapaOperacoes from "@/components/dashboard/MapaOperacoes.vue";
 
 const router = useRouter();
@@ -42,14 +45,17 @@ const operacoesFiltradas = computed(() => {
     const buscaLower = busca.value.toLowerCase();
     const matchesBusca =
       !busca.value ||
-      op.nomeOperacaoApoio.toLowerCase().includes(buscaLower) ||
-      op.numeroSei.toLowerCase().includes(buscaLower) ||
-      op.codOperacaoSiseg.toLowerCase().includes(buscaLower);
+      op.nomeOperacaoApoio?.toLowerCase().includes(buscaLower) ||
+      op.numeroSei?.toLowerCase().includes(buscaLower) ||
+      op.codOperacaoSiseg?.toLowerCase().includes(buscaLower);
 
     const matchesStatus = !filtroStatus.value || op.status === filtroStatus.value;
     const matchesMunicipio =
       !filtroMunicipio.value ||
-      (op.municipio && op.municipio.toLowerCase().includes(filtroMunicipio.value.toLowerCase()));
+      (op.municipio &&
+        (normalizarTexto(op.municipio) === normalizarTexto(filtroMunicipio.value) ||
+          encontrarChaveMunicipio(op.municipio) ===
+            encontrarChaveMunicipio(filtroMunicipio.value)));
     const matchesOrganizacao =
       !filtroOrganizacao.value ||
       (op.organizacaoPolicialMilitar &&
@@ -92,10 +98,17 @@ const operacoesFiltradas = computed(() => {
 });
 
 const municipiosUnicos = computed(() => {
-  const municipiosDasOperacoes = [
-    ...new Set(store.operacoesReais.map((op) => op.municipio).filter((m) => m)),
-  ];
-  return municipiosDasOperacoes.sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const vistos = new Set<string>();
+  const resultado: string[] = [];
+  for (const op of store.operacoesReais) {
+    const mun = op.municipio;
+    if (!mun) continue;
+    const chave = normalizarTexto(mun);
+    if (vistos.has(chave)) continue;
+    vistos.add(chave);
+    resultado.push(mun);
+  }
+  return resultado.sort((a, b) => a.localeCompare(b, "pt-BR"));
 });
 
 const orgaosUnicos = computed(() => {
@@ -422,13 +435,13 @@ const calcularIndicadores = (op: (typeof store.operacoes)[0]) => {
 
       <div v-if="temFiltroAtivo" class="flex flex-wrap gap-2 mb-4">
         <span
-          v-for="[, valor] in chipsFiltrosAtivos"
-          :key="valor"
+          v-for="[campo, valor] in chipsFiltrosAtivos"
+          :key="campo"
           class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-(--color-pmro)/10 text-(--color-pmro) text-xs font-medium border border-(--color-pmro)/20"
         >
           <span>{{ valor }}</span>
           <button
-            @click="removerChipFiltro(valor)"
+            @click="removerChipFiltro(campo)"
             class="ml-1 hover:bg-(--color-pmro) hover:text-white transition-colors"
           >
             <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">

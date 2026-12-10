@@ -2,14 +2,17 @@
 import { ref, computed } from "vue";
 import { useOperacaoStore } from "@/stores/operacao";
 import { jsPDF } from "jspdf";
-import "jspdf-autotable";
+import { applyPlugin } from "jspdf-autotable";
+
+// Registra o plugin autoTable no construtor jsPDF para que doc.autoTable esteja disponível.
+applyPlugin(jsPDF);
 
 const store = useOperacaoStore();
 
 const ANO_RELATORIO = "2026";
 const anoCorrente = new Date().getFullYear().toString();
-const periodoInicio = ref(`${anoCorrente}-01-01`);
-const periodoFim = ref(`${anoCorrente}-12-31`);
+const periodoInicio = ref("");
+const periodoFim = ref("");
 const organizacaoSelecionada = ref("");
 const filtroCRP = ref("");
 const filtroPoliciamento = ref("");
@@ -380,8 +383,10 @@ const gerarPDF = () => {
     theme: "striped",
     headStyles: { fillColor: [30, 58, 95], textColor: [255, 255, 255], fontSize: 9 },
     bodyStyles: { fontSize: 9, textColor: [40, 40, 40] },
-    columnStyles: { 0: { fontStyle: "bold" }, 1: { halign: "right" } },
+    columnStyles: { 0: { cellWidth: 100, fontStyle: "bold" }, 1: { cellWidth: 70, halign: "right" } },
     margin: { left: margin, right: margin },
+    tableWidth: "wrap",
+    styles: { overflow: "linebreak" },
   });
   y = (doc as any).lastAutoTable.finalY + 10;
 
@@ -448,12 +453,15 @@ const gerarPDF = () => {
       headStyles: { fillColor: [30, 58, 95], textColor: [255, 255, 255], fontSize: 8 },
       bodyStyles: { fontSize: 8 },
       columnStyles: {
-        1: { halign: "center" },
-        2: { halign: "right" },
-        3: { halign: "right" },
-        4: { halign: "right" },
+        0: { cellWidth: 70 },
+        1: { cellWidth: 20, halign: "center" },
+        2: { cellWidth: 30, halign: "right" },
+        3: { cellWidth: 25, halign: "right" },
+        4: { cellWidth: 45, halign: "right" },
       },
       margin: { left: margin, right: margin },
+      tableWidth: "wrap",
+      styles: { overflow: "linebreak" },
     });
     y = (doc as any).lastAutoTable.finalY + 10;
   } else {
@@ -484,11 +492,14 @@ const gerarPDF = () => {
       headStyles: { fillColor: [30, 58, 95], textColor: [255, 255, 255], fontSize: 8 },
       bodyStyles: { fontSize: 8 },
       columnStyles: {
-        1: { halign: "center" },
-        2: { halign: "right" },
-        3: { halign: "center" },
+        0: { cellWidth: 45 },
+        1: { cellWidth: 20, halign: "center" },
+        2: { cellWidth: 40, halign: "right" },
+        3: { cellWidth: 30, halign: "center" },
       },
       margin: { left: margin, right: margin },
+      tableWidth: "wrap",
+      styles: { overflow: "linebreak" },
     });
     y = (doc as any).lastAutoTable.finalY + 10;
   }
@@ -514,11 +525,14 @@ const gerarPDF = () => {
       headStyles: { fillColor: [30, 58, 95], textColor: [255, 255, 255], fontSize: 8 },
       bodyStyles: { fontSize: 8 },
       columnStyles: {
-        1: { halign: "center" },
-        2: { halign: "right" },
-        3: { halign: "center" },
+        0: { cellWidth: 35 },
+        1: { cellWidth: 25, halign: "center" },
+        2: { cellWidth: 40, halign: "right" },
+        3: { cellWidth: 40, halign: "center" },
       },
       margin: { left: margin, right: margin },
+      tableWidth: "wrap",
+      styles: { overflow: "linebreak" },
     });
     y = (doc as any).lastAutoTable.finalY + 10;
   }
@@ -557,17 +571,19 @@ const gerarPDF = () => {
       headStyles: { fillColor: [30, 58, 95], textColor: [255, 255, 255], fontSize: 7 },
       bodyStyles: { fontSize: 7 },
       columnStyles: {
-        0: { cellWidth: 45 },
-        1: { cellWidth: 25 },
-        2: { cellWidth: 18 },
-        3: { cellWidth: 12, halign: "center" },
-        4: { cellWidth: 15, halign: "center" },
-        5: { cellWidth: 15, halign: "center" },
-        6: { cellWidth: 30, halign: "right" },
+        0: { cellWidth: 35 },
+        1: { cellWidth: 20 },
+        2: { cellWidth: 15 },
+        3: { cellWidth: 10, halign: "center" },
+        4: { cellWidth: 12, halign: "center" },
+        5: { cellWidth: 12, halign: "center" },
+        6: { cellWidth: 25, halign: "right" },
         7: { cellWidth: 25 },
-        8: { cellWidth: 20 },
+        8: { cellWidth: 16 },
       },
       margin: { left: margin, right: margin },
+      tableWidth: "wrap",
+      styles: { overflow: "linebreak" },
     });
   } else {
     doc.setFontSize(9);
@@ -736,13 +752,13 @@ const gerarCSV = () => {
 
       <div v-if="temFiltroAtivo" class="flex flex-wrap gap-2 mb-4">
         <span
-          v-for="[, valor] in chipsFiltrosAtivos"
-          :key="valor"
+          v-for="[campo, valor] in chipsFiltrosAtivos"
+          :key="campo"
           class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-(--color-pmro)/10 text-(--color-pmro) text-xs font-medium border border-(--color-pmro)/20"
         >
           <span>{{ valor }}</span>
           <button
-            @click="removerChipFiltro(valor)"
+            @click="removerChipFiltro(campo)"
             class="ml-1 hover:bg-(--color-pmro) hover:text-white transition-colors"
           >
             <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1204,7 +1220,7 @@ const gerarCSV = () => {
               <th class="px-4 py-3 text-left text-xs font-semibold text-(--color-text-muted) uppercase tracking-wider min-w-[120px]">
                 Operação
               </th>
-              <th class="px-4 py-3 text-left text-xs font-semibold text-(--color-text-muted) uppercase tracking-wider min-w-[110px]">
+              <th class="px-4 py-3 text-left text-xs font-semibold text-(--color-text-muted) uppercase tracking-wider min-w-[90px]">
                 Município/Distrito
               </th>
               <th class="px-4 py-3 text-left text-xs font-semibold text-(--color-text-muted) uppercase tracking-wider min-w-[90px]">
@@ -1239,7 +1255,7 @@ const gerarCSV = () => {
               <td class="px-4 py-4 text-(--color-text-primary) font-medium">
                 {{ op.nomeOperacaoApoio || "-" }}
               </td>
-              <td class="px-4 py-4 text-(--color-text-secondary) whitespace-nowrap">
+              <td class="px-4 py-4 text-(--color-text-secondary)">
                 {{ op.municipio || "-" }}
               </td>
               <td class="px-4 py-4 text-(--color-text-muted) whitespace-nowrap">

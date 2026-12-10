@@ -28,7 +28,6 @@ const store = useOperacaoStore();
 
 const filtros = ref<FiltrosDashboard>({
   ...FILTROS_VAZIOS,
-  ano: new Date().getFullYear(),
 });
 
 const anos = computed(() => {

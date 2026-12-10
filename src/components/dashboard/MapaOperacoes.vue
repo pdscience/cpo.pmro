@@ -117,7 +117,7 @@ const montarPopup = (municipio: string) => {
       <br>
       <button
         type="button"
-        data-filtrar-municipio="${nomeSeguro}"
+        :data-filtrar-municipio="municipio"
         style="margin-top:8px;width:100%;cursor:pointer;border:0;border-radius:6px;background:var(--color-pmro-blue);color:#fff;font-size:12px;font-weight:600;padding:6px 8px"
       >
         ${rotuloBotao}

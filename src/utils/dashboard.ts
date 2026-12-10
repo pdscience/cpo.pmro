@@ -67,11 +67,13 @@ export function municipiosDaOperacao(
   return [...new Set(nomes)];
 }
 
+const ANO_MINIMO = 2025;
+
 export function anosDisponiveis(operacoes: Operacao[]): number[] {
   const anos = new Set<number>();
   for (const operacao of operacoes) {
     const ano = Number((operacao.diaInicio ?? "").slice(0, 4));
-    if (Number.isInteger(ano) && ano >= 2000 && ano <= 2100) {
+    if (Number.isInteger(ano) && ano >= ANO_MINIMO && ano <= 2100) {
       anos.add(ano);
     }
   }

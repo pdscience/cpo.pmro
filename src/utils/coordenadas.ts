@@ -17,7 +17,6 @@ const normalizar = (s: string) =>
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/\bd['\u2019]/g, 'do ')
     .replace(/[-]/g, ' ')
-    .replace(/(.)\1+/g, '$1')
     .replace(/[^a-z0-9\s]/g, '')
     .replace(/\s+/g, ' ')
     .trim();

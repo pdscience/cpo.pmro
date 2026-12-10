@@ -483,7 +483,7 @@ const gerarPDF = () => {
   if (porOrganizacao.value.length > 0) {
     (doc as any).autoTable({
       startY: y,
-      head: ["BPM / Organização", "Operações", "Recurso Empregado", "Efetivo"],
+      head: [["BPM / Organização", "Operações", "Recurso Empregado", "Efetivo"]],
       body: porOrganizacao.value.map((item) => [
         item.org,
         item.count.toString(),
@@ -516,7 +516,7 @@ const gerarPDF = () => {
   if (porTipoPorCRP.value.length > 0) {
     (doc as any).autoTable({
       startY: y,
-      head: ["CRP", "Operações", "Recurso Empregado", "Efetivo"],
+      head: [["CRP", "Operações", "Recurso Empregado", "Efetivo"]],
       body: porTipoPorCRP.value.map((item) => [
         item.crp,
         item.count.toString(),

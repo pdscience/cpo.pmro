@@ -421,12 +421,16 @@ watch(
     </div>
 
     <div
-      ref="mapContainer"
-      class="w-full"
-      :class="expandido ? 'min-h-0 flex-1' : 'rounded-b-lg'"
-      :style="expandido ? undefined : { height: '520px' }"
-      @click="aoClicarMapa"
-    ></div>
+      :class="expandido ? 'min-h-0 flex-1' : 'overflow-hidden rounded-b-lg'"
+    >
+      <div
+        ref="mapContainer"
+        data-mapa="1"
+        class="w-full"
+        :style="expandido ? { height: '100%' } : { height: '520px' }"
+        @click="aoClicarMapa"
+      ></div>
+    </div>
 
     <div
       class="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-(--color-border-subtle) bg-(--color-surface) px-4 py-2.5 text-[11px] text-(--color-text-muted)"

@@ -172,6 +172,20 @@ describe("MapaOperacoes", () => {
     wrapper.unmount();
   });
 
+  it("preserva as classes que o Leaflet adiciona ao contêiner na tela cheia", async () => {
+    const wrapper = mount(MapaOperacoes, { props: { operacoes: [] } });
+    await flushPromises();
+
+    const container = wrapper.find('[data-mapa]');
+    container.element.classList.add("leaflet-container");
+
+    await wrapper.find('[data-acao="expandir"]').trigger("click");
+    await flushPromises();
+
+    expect(container.element.classList.contains("leaflet-container")).toBe(true);
+    wrapper.unmount();
+  });
+
   it("usa sempre tiles claros, mesmo no tema escuro", async () => {
     document.documentElement.setAttribute("data-theme", "dark");
     const wrapper = mount(MapaOperacoes, { props: { operacoes: [] } });

@@ -19,6 +19,7 @@ onMounted(async () => {
   }
   if (apiUrl) {
     store.erro = null;
+    store.loading = true;
     try {
       const operacoesRaw = (await apiService.listarOperacoes()) as Array<Record<string, unknown>>;
       if (Array.isArray(operacoesRaw) && operacoesRaw.length > 0) {
@@ -28,11 +29,14 @@ onMounted(async () => {
           origem: op.origem || "operacao",
         }));
         store.importarDados(JSON.stringify(operacoes));
+        store.marcarAtualizacao();
       }
     } catch (e) {
       console.error("Erro no carregamento inicial:", e);
       store.erro =
         e instanceof Error ? e.message : "Não foi possível carregar as operações da planilha.";
+    } finally {
+      store.loading = false;
     }
   }
 });

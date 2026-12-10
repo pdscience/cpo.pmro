@@ -1198,34 +1198,34 @@ const gerarCSV = () => {
         >
       </div>
       <div class="overflow-x-auto">
-        <table class="w-full text-sm">
+        <table class="w-full text-sm border-collapse">
           <thead>
             <tr class="bg-(--color-surface-elevated)/50 border-b border-(--color-border-subtle)">
-              <th class="px-4 py-3 text-left text-xs font-semibold text-(--color-text-muted) uppercase tracking-wider">
+              <th class="px-4 py-3 text-left text-xs font-semibold text-(--color-text-muted) uppercase tracking-wider min-w-[120px]">
                 Operação
               </th>
-              <th class="px-4 py-3 text-left text-xs font-semibold text-(--color-text-muted) uppercase tracking-wider">
+              <th class="px-4 py-3 text-left text-xs font-semibold text-(--color-text-muted) uppercase tracking-wider min-w-[110px]">
                 Município/Distrito
               </th>
-              <th class="px-4 py-3 text-left text-xs font-semibold text-(--color-text-muted) uppercase tracking-wider">
+              <th class="px-4 py-3 text-left text-xs font-semibold text-(--color-text-muted) uppercase tracking-wider min-w-[90px]">
                 Data Início
               </th>
-              <th class="px-4 py-3 text-right text-xs font-semibold text-(--color-text-muted) uppercase tracking-wider">
+              <th class="px-4 py-3 text-right text-xs font-semibold text-(--color-text-muted) uppercase tracking-wider w-[50px]">
                 Dias
               </th>
-              <th class="px-4 py-3 text-right text-xs font-semibold text-(--color-text-muted) uppercase tracking-wider">
+              <th class="px-4 py-3 text-right text-xs font-semibold text-(--color-text-muted) uppercase tracking-wider w-[55px]">
                 Efetivo
               </th>
-              <th class="px-4 py-3 text-right text-xs font-semibold text-(--color-text-muted) uppercase tracking-wider">
+              <th class="px-4 py-3 text-right text-xs font-semibold text-(--color-text-muted) uppercase tracking-wider w-[55px]">
                 Viaturas
               </th>
-              <th class="px-4 py-3 text-right text-xs font-semibold text-(--color-text-muted) uppercase tracking-wider">
+              <th class="px-4 py-3 text-right text-xs font-semibold text-(--color-text-muted) uppercase tracking-wider w-[110px]">
                 Recurso
               </th>
-              <th class="px-4 py-3 text-left text-xs font-semibold text-(--color-text-muted) uppercase tracking-wider">
+              <th class="px-4 py-3 text-left text-xs font-semibold text-(--color-text-muted) uppercase tracking-wider min-w-[100px]">
                 BPM
               </th>
-              <th class="px-4 py-3 text-left text-xs font-semibold text-(--color-text-muted) uppercase tracking-wider">
+              <th class="px-4 py-3 text-left text-xs font-semibold text-(--color-text-muted) uppercase tracking-wider min-w-[100px]">
                 CRP
               </th>
             </tr>
